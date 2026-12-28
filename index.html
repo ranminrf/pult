@@ -114,6 +114,14 @@
       padding: 11px 12px; margin-bottom: 8px;
     }
 
+    .key-status {
+      font-size: 12px; padding: 8px 11px; border-radius: 10px;
+      background: var(--bg); border: 1px solid var(--border);
+      margin-bottom: 10px; color: var(--muted);
+    }
+    .key-status.ok { border-color: rgba(16,185,129,0.35); color: #a7f3d0; }
+    .key-status.warn { border-color: rgba(245,158,11,0.35); color: #fde68a; }
+
     .section { display: none; }
     .section.active { display: block; }
 
@@ -251,8 +259,21 @@
     </div>
   </div>
 
-  <!-- ВКЛАДКА 4: СЕРВЕР -->
+  <!-- ВКЛАДКА 4: СЕРВЕР И КЛЮЧИ -->
   <div id="sec-server" class="section">
+    <div class="card">
+      <div class="card-title">🔑 API-ключи в защищённой базе BOT_KV</div>
+      <div class="key-status warn" id="groqStatus">Groq AI: проверка...</div>
+      <label>Новый ключ Groq (gsk_...)</label>
+      <input type="password" id="inputGroqKey" placeholder="Вставьте новый ключ gsk_...">
+
+      <div class="key-status warn" id="maxStatus">Токен MAX: проверка...</div>
+      <label>Токен бота MAX (когда пройдёт модерацию)</label>
+      <input type="password" id="inputMaxToken" placeholder="Вставьте токен MAX...">
+
+      <button class="btn btn-primary" onclick="saveSecrets()">🔐 Сохранить ключи в базу бота</button>
+    </div>
+
     <div class="card">
       <div class="card-title">⚙️ Подключение к Cloudflare</div>
       <label>Адрес воркера</label>
@@ -324,6 +345,26 @@
       return await res.json();
     }
 
+    function updateSecretsUI(secrets) {
+      if (!secrets) return;
+      const gEl = document.getElementById("groqStatus");
+      const mEl = document.getElementById("maxStatus");
+      if (secrets.hasGroq) {
+        gEl.className = "key-status ok";
+        gEl.innerText = "✅ Groq AI подключён: " + secrets.groqMask;
+      } else {
+        gEl.className = "key-status warn";
+        gEl.innerText = "⚠️ Groq AI: ключ не задан (вставьте новый gsk_...)";
+      }
+      if (secrets.hasMax) {
+        mEl.className = "key-status ok";
+        mEl.innerText = "✅ MAX бот подключён: " + secrets.maxMask;
+      } else {
+        mEl.className = "key-status warn";
+        mEl.innerText = "⏳ MAX бот: токен пока не задан";
+      }
+    }
+
     async function connectServer(notify) {
       const base = document.getElementById("srvUrl").value.trim();
       const pin = document.getElementById("srvPin").value.trim();
@@ -341,6 +382,7 @@
         localStorage.setItem("bazar_pin", pin);
         connected = true;
         chats = data.chats || {};
+        updateSecretsUI(data.secrets);
         setPill("online", "Онлайн");
         document.getElementById("subStatus").innerText = "Сервер подключён";
         renderUI();
@@ -350,6 +392,23 @@
         setPill("offline", "Нет связи");
         document.getElementById("subStatus").innerText = "Воркер недоступен";
         if (notify) showToast("Сервер не отвечает. Проверьте воркер в Cloudflare", "err");
+      }
+    }
+
+    async function saveSecrets() {
+      if (!connected) return showToast("Сначала подключите сервер", "err");
+      const groqKey = document.getElementById("inputGroqKey").value.trim();
+      const maxToken = document.getElementById("inputMaxToken").value.trim();
+      if (!groqKey && !maxToken) return showToast("Введите хотя бы один ключ", "err");
+
+      const res = await callApi("/api/save-secrets", "POST", { groqKey, maxToken });
+      if (res.ok) {
+        document.getElementById("inputGroqKey").value = "";
+        document.getElementById("inputMaxToken").value = "";
+        updateSecretsUI(res.secrets);
+        showToast("🔐 Ключи надёжно сохранены в BOT_KV!");
+      } else {
+        showToast(res.error || "Ошибка сохранения ключей", "err");
       }
     }
 
