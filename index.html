@@ -3,552 +3,676 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#090d16">
-  <title>Пульт Бота</title>
+  <title>Базар-Пульт</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-  <link rel="apple-touch-icon" href="icon-512.png">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <style>
     :root {
-      --bg: #090d16;
-      --surface: #121826;
-      --surface-2: #1a2234;
-      --border: rgba(255,255,255,0.08);
-      --primary: #3b82f6;
-      --primary-glow: rgba(59, 130, 246, 0.25);
-      --green: #10b981;
-      --amber: #f59e0b;
-      --red: #ef4444;
-      --text: #f1f5f9;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card2: #273549;
+      --text: #f8fafc;
       --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #10b981;
+      --red: #ef4444;
+      --orange: #f59e0b;
+      --border: #334155;
     }
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px 14px 92px; }
-
-    .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand img { width: 36px; height: 36px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.4); }
-    .brand-text h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.2px; }
-    .brand-text span { font-size: 11px; color: var(--muted); display: block; }
-
-    .pill {
-      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
-      border-radius: 999px; font-size: 12px; font-weight: 600;
-      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
     }
-    .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
-    .pill.online { color: #d1fae5; border-color: rgba(16,185,129,0.35); background: rgba(16,185,129,0.12); }
-    .pill.online .dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
-    .pill.offline { color: #fee2e2; border-color: rgba(239,68,68,0.35); background: rgba(239,68,68,0.12); }
-    .pill.offline .dot { background: var(--red); }
-
+    header {
+      background: rgba(15, 23, 42, 0.95);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .brand {
+      font-size: 18px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--red);
+      display: inline-block;
+    }
+    .status-dot.online { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .chat-tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .chat-tabs::-webkit-scrollbar { display: none; }
+    .chat-pill {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chat-pill.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .container { padding: 16px; max-width: 600px; margin: 0 auto; }
+    .section { display: none; }
+    .section.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
     .card {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 18px; padding: 15px; margin-bottom: 12px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
     }
-    .card-title { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
-
-    .chips-scroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
-    .chips-scroll::-webkit-scrollbar { display: none; }
-    .city-chip {
-      flex: 0 0 auto; padding: 9px 14px; border-radius: 12px;
-      background: var(--surface-2); border: 1px solid var(--border);
-      color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer;
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0 0 12px 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #e2e8f0;
     }
-    .city-chip.active {
-      background: var(--primary-glow); border-color: var(--primary); color: #fff;
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 500;
     }
-
-    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-    input[type="text"], input[type="url"], input[type="password"], select, textarea {
-      width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text);
-      padding: 12px 13px; border-radius: 12px; font-size: 15px; margin-bottom: 12px; outline: none;
+    input[type="text"], input[type="password"], textarea, select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px;
+      border-radius: 12px;
+      font-size: 15px;
+      margin-bottom: 12px;
+      outline: none;
     }
-    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
-
+    input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+    textarea { min-height: 85px; resize: vertical; font-family: inherit; }
     .btn {
-      width: 100%; border: none; border-radius: 13px; padding: 13px 14px;
-      font-size: 14px; font-weight: 600; color: #fff; cursor: pointer;
-      display: flex; align-items: center; justify-content: center; gap: 8px;
-      margin-bottom: 8px; transition: transform 0.1s, opacity 0.15s;
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff;
+      background: var(--accent);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 8px;
     }
     .btn:active { transform: scale(0.98); }
-    .btn-primary { background: var(--primary); }
     .btn-green { background: var(--green); }
-    .btn-amber { background: var(--amber); color: #090d16; }
     .btn-red { background: var(--red); }
-    .btn-ghost { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
-
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-
+    .btn-orange { background: var(--orange); color: #0f172a; }
+    .btn-dark { background: var(--card2); border: 1px solid var(--border); }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .toggle-row {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 11px 0; border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.5);
     }
     .toggle-row:last-child { border-bottom: none; }
-    .toggle-info b { display: block; font-size: 14px; font-weight: 600; }
-    .toggle-info small { font-size: 12px; color: var(--muted); }
-
-    .switch { position: relative; display: inline-block; width: 46px; height: 26px; flex-shrink: 0; }
+    .toggle-info { padding-right: 12px; }
+    .toggle-title { font-size: 14px; font-weight: 600; }
+    .toggle-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .switch { position: relative; display: inline-block; width: 48px; height: 26px; flex-shrink: 0; }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider {
-      position: absolute; cursor: pointer; inset: 0; background: #293548;
-      border-radius: 26px; transition: 0.2s;
+      position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #334155; transition: .2s; border-radius: 26px;
     }
     .slider:before {
       position: absolute; content: ""; height: 20px; width: 20px; left: 3px; bottom: 3px;
-      background: #fff; border-radius: 50%; transition: 0.2s;
+      background-color: white; transition: .2s; border-radius: 50%;
     }
-    input:checked + .slider { background: var(--green); }
-    input:checked + .slider:before { transform: translateX(20px); }
-
-    .preview-box {
-      background: var(--bg); border: 1px dashed var(--border); border-radius: 12px;
-      padding: 12px; font-size: 13px; line-height: 1.45; color: #cbd5e1; white-space: pre-line;
+    input:checked + .slider { background-color: var(--green); }
+    input:checked + .slider:before { transform: translateX(22px); }
+    .persona-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 12px; }
+    .persona-card {
+      background: var(--bg);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      cursor: pointer;
     }
-
-    .chat-item {
-      display: flex; align-items: center; justify-content: space-between;
-      background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
-      padding: 11px 12px; margin-bottom: 8px;
-    }
-
-    .key-status {
-      font-size: 12px; padding: 8px 11px; border-radius: 10px;
-      background: var(--bg); border: 1px solid var(--border);
-      margin-bottom: 10px; color: var(--muted);
-    }
-    .key-status.ok { border-color: rgba(16,185,129,0.35); color: #a7f3d0; }
-    .key-status.warn { border-color: rgba(245,158,11,0.35); color: #fde68a; }
-
-    .section { display: none; }
-    .section.active { display: block; }
-
-    .tabbar {
-      position: fixed; bottom: 0; left: 0; right: 0;
-      background: rgba(18, 24, 38, 0.96); backdrop-filter: blur(12px);
+    .persona-card.selected { border-color: var(--accent); background: rgba(59, 130, 246, 0.1); }
+    .persona-name { font-weight: 700; font-size: 14px; margin-bottom: 2px; }
+    .persona-desc { font-size: 12px; color: var(--muted); }
+    nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(15, 23, 42, 0.98);
       border-top: 1px solid var(--border);
-      display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 4px 10px; z-index: 50;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px 0 10px 0;
+      z-index: 50;
     }
-    .tab-btn {
+    .nav-btn {
       background: none; border: none; color: var(--muted);
-      display: flex; flex-direction: column; align-items: center; gap: 3px;
-      font-size: 11px; font-weight: 600; padding: 4px 0; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      font-size: 11px; font-weight: 600; cursor: pointer;
     }
-    .tab-btn .icon { font-size: 20px; }
-    .tab-btn.active { color: var(--primary); }
-
+    .nav-btn.active { color: var(--accent); }
+    .nav-icon { font-size: 20px; }
     .toast {
-      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
-      background: var(--surface-2); border: 1px solid var(--border); color: #fff;
-      padding: 11px 18px; border-radius: 14px; font-size: 13px; font-weight: 600;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.5); z-index: 999; display: none;
-      max-width: 92%; text-align: center;
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+      background: var(--green); color: #fff; padding: 10px 18px;
+      border-radius: 12px; font-size: 14px; font-weight: 700;
+      z-index: 100; box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+      display: none; max-width: 90%; text-align: center;
     }
+    .toast.error { background: var(--red); }
+    .range-wrap { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    input[type="range"] { flex: 1; accent-color: var(--accent); }
+    .range-val { font-weight: 700; min-width: 42px; text-align: right; color: var(--accent); }
+    .chat-list-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px; background: var(--bg); border-radius: 10px; margin-bottom: 8px;
+    }
+    .secret-badge {
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+    .secret-badge.ok { border-color: var(--green); color: #6ee7b7; }
+    .secret-badge.warn { border-color: var(--orange); color: #fcd34d; }
   </style>
 </head>
 <body>
 
-  <div class="topbar">
+<div id="toast" class="toast"></div>
+
+<header>
+  <div class="header-top">
     <div class="brand">
-      <img src="icon-192.png" alt="" onerror="this.style.display='none'">
-      <div class="brand-text">
-        <h1>Базар-Пульт</h1>
-        <span id="subStatus">Управление ботами</span>
-      </div>
+      <span id="statusDot" class="status-dot"></span>
+      <span>Базар-Пульт</span>
     </div>
-    <div class="pill" id="connPill"><span class="dot"></span><span id="connText">Проверка</span></div>
+    <button onclick="loadState()" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;">🔄</button>
   </div>
+  <div id="chatTabs" class="chat-tabs"></div>
+</header>
 
-  <!-- ВЫБОР АКТИВНОЙ БАРАХОЛКИ -->
-  <div class="card" style="padding: 12px;">
-    <label style="margin-bottom: 8px;">Выберите барахолку для управления</label>
-    <div class="chips-scroll" id="cityChips"></div>
-  </div>
+<div class="container">
 
-  <!-- ВКЛАДКА 1: ИГРЫ И РОЗЫГРЫШИ -->
   <div id="sec-games" class="section active">
     <div class="card">
-      <div class="card-title">🎮 Интерактивы в реальный чат</div>
-      <label>Приз победителю (укажите перед стартом)</label>
-      <input type="text" id="prizeInput" placeholder="Например: Бесплатный закреп на 3 дня">
+      <div class="card-title">📊 Опрос дня</div>
+      <p style="font-size:13px;color:var(--muted);margin-top:0;">ИИ придумает смешной жизненный вопрос про торг или находки и запустит голосование в выбранном чате.</p>
+      <button class="btn" onclick="runAction('poll')">🚀 Запустить опрос сейчас</button>
+    </div>
 
-      <div class="grid-2">
-        <button class="btn btn-green" onclick="runAction('game_start')">🎯 Старт «Угадай цену»</button>
-        <button class="btn btn-red" onclick="runAction('game_stop')">🏆 Стоп игры (Итог)</button>
-      </div>
-      <div class="grid-2">
-        <button class="btn btn-amber" onclick="runAction('raffle_start')">🎁 Старт розыгрыша</button>
-        <button class="btn btn-red" onclick="runAction('raffle_stop')">🎉 Выбрать победителя</button>
+    <div class="card">
+      <div class="card-title">🎯 Игра «Угадай цену»</div>
+      <label>Приз победителю (или промо-титул)</label>
+      <input type="text" id="gamePrize" placeholder="Например: Закреп объявления на 3 дня">
+      <div class="btn-row">
+        <button class="btn btn-green" onclick="runAction('game_start', {prize: document.getElementById('gamePrize').value})">▶️ Старт игры</button>
+        <button class="btn btn-red" onclick="runAction('game_stop')">🏁 Итоги игры</button>
       </div>
     </div>
 
     <div class="card">
-      <div class="card-title">⚡ Быстрый запуск сейчас</div>
-      <div class="grid-2">
-        <button class="btn btn-ghost" onclick="runAction('poll')">📊 Опрос дня</button>
-        <button class="btn btn-ghost" onclick="runAction('digest')">🌙 Итоги дня</button>
+      <div class="card-title">🎁 Быстрый розыгрыш</div>
+      <label>Что разыгрываем?</label>
+      <input type="text" id="rafflePrize" placeholder="Например: 500 ₽ на карту / Бесплатная диагностика">
+      <div class="btn-row">
+        <button class="btn btn-orange" onclick="runAction('raffle_start', {prize: document.getElementById('rafflePrize').value})">🎲 Запустить</button>
+        <button class="btn btn-green" onclick="runAction('raffle_stop')">🏆 Выбрать победителя</button>
       </div>
     </div>
 
     <div class="card">
-      <div class="card-title">👁️ Пример поста в чате</div>
-      <div class="preview-box" id="previewBox">🎯 МИНИ-ИГРА «УГАДАЙ ЦЕНУ»!
-Лот: Советский пылесос «Ракета» на ходу, зверь-машина!
-🎁 Приз победителю: Бесплатный закреп на 3 дня
-Пишите цену в рублях одним числом в чат!</div>
+      <div class="card-title">🌙 Вечерние итоги дня</div>
+      <button class="btn btn-dark" onclick="runAction('digest')">📝 Опубликовать сводку за день</button>
     </div>
   </div>
 
-  <!-- ВКЛАДКА 2: ХАРАКТЕР И РЕМОНТ -->
   <div id="sec-persona" class="section">
     <div class="card">
-      <div class="card-title">🎭 Характер и поведение</div>
-      <label>Город / посёлок этой группы</label>
-      <input type="text" id="cfgCity" placeholder="Нижний Уфалей">
-
-      <label>Роль бота-ведущего</label>
-      <select id="cfgPersona">
-        <option value="perekup">😎 Перекуп Вася (торг и юмор)</option>
-        <option value="starozhil">👴 Местный старожил (байки и уют)</option>
-        <option value="humorist">🎤 Юморист-стендапер (шоу из чата)</option>
-      </select>
-
-      <label>Активность ответов в ленте: <b id="chanceVal">15%</b></label>
-      <input type="range" id="cfgChance" min="0" max="100" value="15" oninput="document.getElementById('chanceVal').innerText=this.value+'%'">
-
-      <div class="toggle-row">
-        <div class="toggle-info"><b>Умное молчание</b><small>Не спамить на скучные посты</small></div>
-        <label class="switch"><input type="checkbox" id="cfgSilence"><span class="slider"></span></label>
-      </div>
-      <div class="toggle-row">
-        <div class="toggle-info"><b>Авто-опрос днём</b><small>Каждый день в 13:00</small></div>
-        <label class="switch"><input type="checkbox" id="cfgPoll"><span class="slider"></span></label>
-      </div>
-      <div class="toggle-row">
-        <div class="toggle-info"><b>Авто-итоги вечером</b><small>Каждый день в 21:00</small></div>
-        <label class="switch"><input type="checkbox" id="cfgDigest"><span class="slider"></span></label>
-      </div>
-      <div class="toggle-row">
-        <div class="toggle-info"><b>Рекомендовать мой ремонт</b><small>Стиралки, посудомойки, плиты</small></div>
-        <label class="switch"><input type="checkbox" id="cfgRepair"><span class="slider"></span></label>
+      <div class="card-title">🎭 Характер ведущего</div>
+      <div class="persona-grid" id="personaGrid">
+        <div class="persona-card" data-val="perekup" onclick="selectPersona('perekup')">
+          <div class="persona-name">😎 Перекуп Вася</div>
+          <div class="persona-desc">Шутит про «не бито, не крашено» и подначивает торговаться.</div>
+        </div>
+        <div class="persona-card" data-val="starozhil" onclick="selectPersona('starozhil')">
+          <div class="persona-name">🧔 Местный старожил</div>
+          <div class="persona-desc">Знает город вдоль и поперёк, травит короткие байки и помогает советом.</div>
+        </div>
+        <div class="persona-card" data-val="humorist" onclick="selectPersona('humorist')">
+          <div class="persona-name">🎤 Стендапер-ведущий</div>
+          <div class="persona-desc">Превращает скучные объявления в весёлое городское шоу.</div>
+        </div>
       </div>
 
-      <label style="margin-top: 12px;">Текст рекомендации ремонта (или прайс рекламы)</label>
-      <textarea id="cfgPromoText" rows="4"></textarea>
+      <label>Активность бота (шанс вклиниться в разговор)</label>
+      <div class="range-wrap">
+        <input type="range" id="replyChance" min="0" max="100" value="15" oninput="document.getElementById('chanceVal').innerText = this.value + '%'">
+        <span id="chanceVal" class="range-val">15%</span>
+      </div>
 
-      <button class="btn btn-green" onclick="saveSettings()">💾 Сохранить настройки</button>
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <div class="toggle-title">Умная тишина</div>
+          <div class="toggle-desc">Не спамить в пустую, если в чате скучно</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="smartSilence" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <div class="toggle-title">Авто-опрос в 13:00</div>
+          <div class="toggle-desc">Ежедневный опрос для поднятия актива</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="dailyPoll" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <div class="toggle-title">Итоги дня в 21:00</div>
+          <div class="toggle-desc">Шуточная сводка лучших лотов вечера</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="dailyDigest" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🔧 Нативная реклама / Режим города</div>
+      <div class="toggle-row" style="padding-top:0;">
+        <div class="toggle-info">
+          <div class="toggle-title">Рекомендовать мой ремонт техники</div>
+          <div class="toggle-desc">Выкл — для чужих городов (предлагать рекламу в чате)</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="repairPromo" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <label style="margin-top:10px;">Текст рекомендации или прайс рекламы</label>
+      <textarea id="promoText"></textarea>
+
+      <button class="btn btn-green" onclick="saveCurrentChat()">💾 Сохранить настройки чата</button>
     </div>
   </div>
 
-  <!-- ВКЛАДКА 3: ГОРОДА -->
   <div id="sec-cities" class="section">
     <div class="card">
-      <div class="card-title">➕ Подключить новую группу</div>
-      <label>ID чата (узнать командой /chatid в группе)</label>
-      <input type="text" id="newChatId" placeholder="tg_-1005847878816">
-      <label>Название города</label>
-      <input type="text" id="newChatCity" placeholder="Верхний Уфалей">
-      <button class="btn btn-primary" onclick="addChat()">Добавить в пульт</button>
+      <div class="card-title">🏙 Подключённые группы</div>
+      <div id="chatsList"></div>
     </div>
 
     <div class="card">
-      <div class="card-title">📋 Мои площадки</div>
-      <div id="chatsList"></div>
+      <div class="card-title">➕ Добавить группу вручную</div>
+      <label>Название для пульта (город)</label>
+      <input type="text" id="newChatCity" placeholder="Например: Верхний Уфалей">
+      <label>ID чата (из команды /chatid)</label>
+      <input type="text" id="newChatId" placeholder="tg_-100... или max_...">
+      <button class="btn" onclick="addChatManual()">Добавить группу</button>
     </div>
   </div>
 
-  <!-- ВКЛАДКА 4: СЕРВЕР И КЛЮЧИ -->
   <div id="sec-server" class="section">
     <div class="card">
       <div class="card-title">🔑 API-ключи в защищённой базе BOT_KV</div>
-      <div class="key-status warn" id="groqStatus">Groq AI: проверка...</div>
+      <div id="groqStatusBadge" class="secret-badge warn">Groq AI: проверка...</div>
       <label>Новый ключ Groq (gsk_...)</label>
-      <input type="password" id="inputGroqKey" placeholder="Вставьте новый ключ gsk_...">
+      <input type="password" id="newGroqKey" placeholder="Вставьте новый ключ gsk_...">
 
-      <div class="key-status warn" id="maxStatus">Токен MAX: проверка...</div>
+      <div id="maxStatusBadge" class="secret-badge warn">MAX бот: проверка...</div>
       <label>Токен бота MAX (когда пройдёт модерацию)</label>
-      <input type="password" id="inputMaxToken" placeholder="Вставьте токен MAX...">
+      <input type="password" id="newMaxToken" placeholder="Вставьте токен MAX...">
 
-      <button class="btn btn-primary" onclick="saveSecrets()">🔐 Сохранить ключи в базу бота</button>
+      <button class="btn" onclick="saveSecrets()">🔐 Сохранить ключи в базу бота</button>
+      <button class="btn btn-green" onclick="bindMaxWebhook()">🔗 Привязать вебхук MAX</button>
     </div>
 
     <div class="card">
       <div class="card-title">⚙️ Подключение к Cloudflare</div>
       <label>Адрес воркера</label>
-      <input type="url" id="srvUrl" value="https://pult.romanminakow.workers.dev">
+      <input type="text" id="workerUrl" placeholder="https://pult.romanminakow.workers.dev">
       <label>Секретный ПИН-код</label>
-      <input type="password" id="srvPin" value="2406">
-      <button class="btn btn-green" onclick="connectServer(true)">🔌 Подключиться и сохранить</button>
-      <button class="btn btn-ghost" onclick="diagServer()">🩺 Проверить диагностику связи</button>
+      <input type="password" id="adminPin" placeholder="2406">
+      <button class="btn btn-green" onclick="saveServerConfig()">🔌 Подключиться и сохранить</button>
+      <button class="btn btn-dark" onclick="testConnection()">🩺 Проверить диагностику связи</button>
     </div>
   </div>
 
-  <!-- НИЖНЕЕ МЕНЮ -->
-  <nav class="tabbar">
-    <button class="tab-btn active" onclick="switchTab('games', this)"><span class="icon">🎮</span>Игры</button>
-    <button class="tab-btn" onclick="switchTab('persona', this)"><span class="icon">🎭</span>Характер</button>
-    <button class="tab-btn" onclick="switchTab('cities', this)"><span class="icon">🏙️</span>Города</button>
-    <button class="tab-btn" onclick="switchTab('server', this)"><span class="icon">⚙️</span>Сервер</button>
-  </nav>
+</div>
 
-  <div class="toast" id="toast"></div>
+<nav>
+  <button class="nav-btn active" onclick="switchTab('games', this)">
+    <span class="nav-icon">🎮</span>
+    <span>Игры</span>
+  </button>
+  <button class="nav-btn" onclick="switchTab('persona', this)">
+    <span class="nav-icon">🎭</span>
+    <span>Характер</span>
+  </button>
+  <button class="nav-btn" onclick="switchTab('cities', this)">
+    <span class="nav-icon">🏙</span>
+    <span>Города</span>
+  </button>
+  <button class="nav-btn" onclick="switchTab('server', this)">
+    <span class="nav-icon">⚙️</span>
+    <span>Сервер</span>
+  </button>
+</nav>
 
-  <script>
-    const DEFAULT_URL = "https://pult.romanminakow.workers.dev";
-    const DEFAULT_PIN = "2406";
-    let chats = {};
-    let activeId = "";
-    let connected = false;
+<script>
+  let state = {
+    workerUrl: localStorage.getItem('workerUrl') || 'https://pult.romanminakow.workers.dev',
+    adminPin: localStorage.getItem('adminPin') || '2406',
+    chats: {},
+    activeChatId: localStorage.getItem('activeChatId') || ''
+  };
 
-    window.addEventListener("DOMContentLoaded", () => {
-      const u = localStorage.getItem("bazar_url") || DEFAULT_URL;
-      const p = localStorage.getItem("bazar_pin") || DEFAULT_PIN;
-      document.getElementById("srvUrl").value = u;
-      document.getElementById("srvPin").value = p;
-      connectServer(false);
+  document.getElementById('workerUrl').value = state.workerUrl;
+  document.getElementById('adminPin').value = state.adminPin;
+
+  function showToast(msg, isError = false) {
+    const t = document.getElementById('toast');
+    t.innerText = msg;
+    t.className = 'toast' + (isError ? ' error' : '');
+    t.style.display = 'block';
+    setTimeout(() => { t.style.display = 'none'; }, 3500);
+  }
+
+  function switchTab(tab, el) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('sec-' + tab).classList.add('active');
+    el.classList.add('active');
+  }
+
+  function saveServerConfig() {
+    state.workerUrl = document.getElementById('workerUrl').value.trim().replace(/\/$/, '');
+    state.adminPin = document.getElementById('adminPin').value.trim();
+    localStorage.setItem('workerUrl', state.workerUrl);
+    localStorage.setItem('adminPin', state.adminPin);
+    loadState();
+  }
+
+  async function apiCall(path, method = 'GET', body = null) {
+    if (!state.workerUrl || !state.adminPin) {
+      throw new Error('Укажите адрес воркера и ПИН во вкладке Сервер');
+    }
+    const opts = {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Admin-Pin': state.adminPin
+      }
+    };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(state.workerUrl + path, opts);
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Ошибка сервера');
+    return data;
+  }
+
+  function renderSecretsStatus(secrets) {
+    if (!secrets) return;
+    const gBadge = document.getElementById('groqStatusBadge');
+    const mBadge = document.getElementById('maxStatusBadge');
+    if (secrets.hasGroq) {
+      gBadge.className = 'secret-badge ok';
+      gBadge.innerText = '✅ Groq AI подключён: ' + secrets.groqMask;
+    } else {
+      gBadge.className = 'secret-badge warn';
+      gBadge.innerText = '⚠️ Groq AI: ключ не задан (вставьте новый gsk_...)';
+    }
+    if (secrets.hasMax) {
+      mBadge.className = 'secret-badge ok';
+      mBadge.innerText = '✅ MAX бот подключён: ' + secrets.maxMask;
+    } else {
+      mBadge.className = 'secret-badge warn';
+      mBadge.innerText = '⏳ MAX бот: токен пока не задан';
+    }
+  }
+
+  async function saveSecrets() {
+    const groqKey = document.getElementById('newGroqKey').value.trim();
+    const maxToken = document.getElementById('newMaxToken').value.trim();
+    if (!groqKey && !maxToken) {
+      showToast('Введите хотя бы один ключ для сохранения', true);
+      return;
+    }
+    try {
+      const data = await apiCall('/api/save-secrets', 'POST', { groqKey, maxToken });
+      document.getElementById('newGroqKey').value = '';
+      document.getElementById('newMaxToken').value = '';
+      renderSecretsStatus(data.secrets);
+      showToast('Ключи надёжно сохранены в базу бота!');
+    } catch (e) {
+      showToast(e.message, true);
+    }
+  }
+
+  async function bindMaxWebhook() {
+    try {
+      showToast('Привязываю вебхук MAX...');
+      const data = await apiCall('/api/bind-max', 'POST', {});
+      showToast(data.note || 'Вебхук MAX привязан!');
+    } catch (e) {
+      showToast(e.message, true);
+    }
+  }
+
+  async function loadState() {
+    try {
+      const data = await apiCall('/api/state');
+      state.chats = data.chats || {};
+      renderSecretsStatus(data.secrets);
+      document.getElementById('statusDot').classList.add('online');
+      renderChats();
+      showToast('Сервер успешно подключён!');
+    } catch (e) {
+      document.getElementById('statusDot').classList.remove('online');
+      showToast(e.message, true);
+    }
+  }
+
+  async function testConnection() {
+    try {
+      const res = await fetch(state.workerUrl);
+      const txt = await res.text();
+      showToast('Ответ сервера: ' + txt);
+    } catch (e) {
+      showToast('Нет связи с воркером (проверьте VPN)', true);
+    }
+  }
+
+  function renderChats() {
+    const tabs = document.getElementById('chatTabs');
+    const list = document.getElementById('chatsList');
+    tabs.innerHTML = '';
+    list.innerHTML = '';
+
+    const ids = Object.keys(state.chats);
+    if (ids.length === 0) {
+      tabs.innerHTML = '<div style="font-size:13px;color:var(--muted);">Нет подключённых групп — добавьте во вкладке «Города»</div>';
+      list.innerHTML = '<div style="font-size:13px;color:var(--muted);">Список пуст</div>';
+      return;
+    }
+
+    if (!state.activeChatId || !state.chats[state.activeChatId]) {
+      state.activeChatId = ids[0];
+      localStorage.setItem('activeChatId', state.activeChatId);
+    }
+
+    ids.forEach(id => {
+      const c = state.chats[id];
+      const label = c.city || c.title || id;
+
+      const pill = document.createElement('button');
+      pill.className = 'chat-pill' + (id === state.activeChatId ? ' active' : '');
+      pill.innerText = label;
+      pill.onclick = () => {
+        state.activeChatId = id;
+        localStorage.setItem('activeChatId', id);
+        renderChats();
+      };
+      tabs.appendChild(pill);
+
+      const item = document.createElement('div');
+      item.className = 'chat-list-item';
+      item.innerHTML = `
+        <div>
+          <div style="font-weight:700;font-size:14px;">${label}</div>
+          <div style="font-size:12px;color:var(--muted);">${id}</div>
+        </div>
+        <button class="btn btn-red" style="width:auto;padding:6px 12px;margin:0;font-size:12px;" onclick="deleteChat('${id}')">Удалить</button>
+      `;
+      list.appendChild(item);
     });
 
-    function showToast(msg, type = "ok") {
-      const t = document.getElementById("toast");
-      t.innerText = msg;
-      t.style.borderColor = type === "err" ? "#ef4444" : "#10b981";
-      t.style.background = type === "err" ? "#450a0a" : "#064e3b";
-      t.style.display = "block";
-      clearTimeout(window._tt);
-      window._tt = setTimeout(() => t.style.display = "none", 3500);
+    fillFormForActiveChat();
+  }
+
+  function fillFormForActiveChat() {
+    const cfg = state.chats[state.activeChatId];
+    if (!cfg) return;
+    selectPersona(cfg.persona || 'perekup');
+    const chance = cfg.replyChance ?? 15;
+    document.getElementById('replyChance').value = chance;
+    document.getElementById('chanceVal').innerText = chance + '%';
+    document.getElementById('smartSilence').checked = cfg.smartSilence !== false;
+    document.getElementById('dailyPoll').checked = cfg.dailyPoll !== false;
+    document.getElementById('dailyDigest').checked = cfg.dailyDigest !== false;
+    document.getElementById('repairPromo').checked = cfg.repairPromo !== false;
+    document.getElementById('promoText').value = cfg.promoText || '';
+  }
+
+  function selectPersona(val) {
+    document.querySelectorAll('.persona-card').forEach(c => {
+      c.classList.toggle('selected', c.dataset.val === val);
+    });
+  }
+
+  async function saveCurrentChat() {
+    if (!state.activeChatId) return showToast('Сначала выберите или добавьте группу', true);
+    const selectedPersona = document.querySelector('.persona-card.selected')?.dataset.val || 'perekup';
+    const config = {
+      persona: selectedPersona,
+      replyChance: Number(document.getElementById('replyChance').value),
+      smartSilence: document.getElementById('smartSilence').checked,
+      dailyPoll: document.getElementById('dailyPoll').checked,
+      dailyDigest: document.getElementById('dailyDigest').checked,
+      repairPromo: document.getElementById('repairPromo').checked,
+      promoText: document.getElementById('promoText').value.trim()
+    };
+    try {
+      const data = await apiCall('/api/save-chat', 'POST', { chatId: state.activeChatId, config });
+      state.chats = data.chats;
+      showToast('Настройки сохранены!');
+    } catch (e) {
+      showToast(e.message, true);
     }
+  }
 
-    function setPill(state, text) {
-      const p = document.getElementById("connPill");
-      p.className = "pill " + state;
-      document.getElementById("connText").innerText = text;
+  async function addChatManual() {
+    const city = document.getElementById('newChatCity').value.trim();
+    const chatId = document.getElementById('newChatId').value.trim();
+    if (!city || !chatId) return showToast('Заполните название и ID чата', true);
+    try {
+      const data = await apiCall('/api/save-chat', 'POST', { chatId, config: { city, title: city } });
+      state.chats = data.chats;
+      state.activeChatId = chatId;
+      document.getElementById('newChatCity').value = '';
+      document.getElementById('newChatId').value = '';
+      renderChats();
+      showToast('Группа добавлена!');
+    } catch (e) {
+      showToast(e.message, true);
     }
+  }
 
-    function switchTab(tab, el) {
-      document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
-      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-      document.getElementById("sec-" + tab).classList.add("active");
-      el.classList.add("active");
+  async function deleteChat(chatId) {
+    try {
+      const data = await apiCall('/api/delete-chat', 'POST', { chatId });
+      state.chats = data.chats;
+      renderChats();
+      showToast('Группа удалена из пульта');
+    } catch (e) {
+      showToast(e.message, true);
     }
+  }
 
-    async function callApi(path, method = "GET", body = null) {
-      const base = document.getElementById("srvUrl").value.trim().replace(/\/$/, "");
-      const pin = document.getElementById("srvPin").value.trim();
-      const opts = {
-        method,
-        headers: { "Content-Type": "application/json", "X-Admin-Pin": pin }
-      };
-      if (body) opts.body = JSON.stringify(body);
-      const res = await fetch(base + path, opts);
-      return await res.json();
-    }
-
-    function updateSecretsUI(secrets) {
-      if (!secrets) return;
-      const gEl = document.getElementById("groqStatus");
-      const mEl = document.getElementById("maxStatus");
-      if (secrets.hasGroq) {
-        gEl.className = "key-status ok";
-        gEl.innerText = "✅ Groq AI подключён: " + secrets.groqMask;
-      } else {
-        gEl.className = "key-status warn";
-        gEl.innerText = "⚠️ Groq AI: ключ не задан (вставьте новый gsk_...)";
-      }
-      if (secrets.hasMax) {
-        mEl.className = "key-status ok";
-        mEl.innerText = "✅ MAX бот подключён: " + secrets.maxMask;
-      } else {
-        mEl.className = "key-status warn";
-        mEl.innerText = "⏳ MAX бот: токен пока не задан";
-      }
-    }
-
-    async function connectServer(notify) {
-      const base = document.getElementById("srvUrl").value.trim();
-      const pin = document.getElementById("srvPin").value.trim();
-      setPill("", "Связь...");
-
-      try {
-        const data = await callApi("/api/state");
-        if (!data.ok) {
-          connected = false;
-          setPill("offline", "Ошибка");
-          if (notify) showToast(data.error || "Ошибка доступа", "err");
-          return;
-        }
-        localStorage.setItem("bazar_url", base);
-        localStorage.setItem("bazar_pin", pin);
-        connected = true;
-        chats = data.chats || {};
-        updateSecretsUI(data.secrets);
-        setPill("online", "Онлайн");
-        document.getElementById("subStatus").innerText = "Сервер подключён";
-        renderUI();
-        if (notify) showToast("Сервер успешно подключён!");
-      } catch (e) {
-        connected = false;
-        setPill("offline", "Нет связи");
-        document.getElementById("subStatus").innerText = "Воркер недоступен";
-        if (notify) showToast("Сервер не отвечает. Проверьте воркер в Cloudflare", "err");
-      }
-    }
-
-    async function saveSecrets() {
-      if (!connected) return showToast("Сначала подключите сервер", "err");
-      const groqKey = document.getElementById("inputGroqKey").value.trim();
-      const maxToken = document.getElementById("inputMaxToken").value.trim();
-      if (!groqKey && !maxToken) return showToast("Введите хотя бы один ключ", "err");
-
-      const res = await callApi("/api/save-secrets", "POST", { groqKey, maxToken });
-      if (res.ok) {
-        document.getElementById("inputGroqKey").value = "";
-        document.getElementById("inputMaxToken").value = "";
-        updateSecretsUI(res.secrets);
-        showToast("🔐 Ключи надёжно сохранены в BOT_KV!");
-      } else {
-        showToast(res.error || "Ошибка сохранения ключей", "err");
-      }
-    }
-
-    async function diagServer() {
-      const base = document.getElementById("srvUrl").value.trim().replace(/\/$/, "");
-      try {
-        const r = await fetch(base);
-        const txt = await r.text();
-        showToast("Ответ сервера: " + txt + " (HTTP " + r.status + ")");
-      } catch (e) {
-        showToast("Сервер вообще не отвечает по адресу " + base, "err");
-      }
-    }
-
-    function renderUI() {
-      const chips = document.getElementById("cityChips");
-      const list = document.getElementById("chatsList");
-      const saved = localStorage.getItem("bazar_active_chat");
-      const ids = Object.keys(chats);
-
-      chips.innerHTML = "";
-      list.innerHTML = "";
-
-      if (ids.length === 0) {
-        chips.innerHTML = "<div style='font-size:13px;color:var(--muted);'>Нет чатов — добавьте во вкладке «Города»</div>";
-        list.innerHTML = "<div style='font-size:13px;color:var(--muted);'>Список пуст. Отправьте /chatid в группу Telegram и добавьте ID выше.</div>";
-        return;
-      }
-
-      if (!activeId || !chats[activeId]) {
-        activeId = (saved && chats[saved]) ? saved : ids[0];
-      }
-
-      ids.forEach(id => {
-        const c = chats[id];
-        const chip = document.createElement("div");
-        chip.className = "city-chip" + (id === activeId ? " active" : "");
-        chip.innerText = c.city || id;
-        chip.onclick = () => {
-          activeId = id;
-          localStorage.setItem("bazar_active_chat", id);
-          renderUI();
-        };
-        chips.appendChild(chip);
-
-        const row = document.createElement("div");
-        row.className = "chat-item";
-        row.innerHTML = `
-          <div>
-            <div style="font-weight:600;font-size:14px;">${c.city || "Чат"}</div>
-            <div style="font-size:12px;color:var(--muted);">${id}</div>
-          </div>
-          <button class="btn btn-red" style="width:auto;padding:7px 12px;margin:0;font-size:12px;" onclick="removeChat('${id}')">Удалить</button>
-        `;
-        list.appendChild(row);
+  async function runAction(action, payload = {}) {
+    if (!state.activeChatId) return showToast('Выберите группу вверху экрана', true);
+    try {
+      showToast('Выполняю команду...');
+      const data = await apiCall('/api/action', 'POST', {
+        chatId: state.activeChatId,
+        action,
+        payload
       });
-
-      const cur = chats[activeId];
-      if (cur) {
-        document.getElementById("cfgCity").value = cur.city || "";
-        document.getElementById("cfgPersona").value = cur.persona || "perekup";
-        document.getElementById("cfgChance").value = cur.replyChance ?? 15;
-        document.getElementById("chanceVal").innerText = (cur.replyChance ?? 15) + "%";
-        document.getElementById("cfgSilence").checked = Boolean(cur.smartSilence);
-        document.getElementById("cfgPoll").checked = Boolean(cur.dailyPoll);
-        document.getElementById("cfgDigest").checked = Boolean(cur.dailyDigest);
-        document.getElementById("cfgRepair").checked = Boolean(cur.repairPromo);
-        document.getElementById("cfgPromoText").value = cur.promoText || "";
-      }
+      showToast('Готово!' + (data.note || ''));
+    } catch (e) {
+      showToast(e.message, true);
     }
+  }
 
-    async function saveSettings() {
-      if (!connected) return showToast("Сначала подключите сервер", "err");
-      if (!activeId) return showToast("Выберите барахолку", "err");
-
-      const config = {
-        city: document.getElementById("cfgCity").value.trim(),
-        persona: document.getElementById("cfgPersona").value,
-        replyChance: Number(document.getElementById("cfgChance").value),
-        smartSilence: document.getElementById("cfgSilence").checked,
-        dailyPoll: document.getElementById("cfgPoll").checked,
-        dailyDigest: document.getElementById("cfgDigest").checked,
-        repairPromo: document.getElementById("cfgRepair").checked,
-        promoText: document.getElementById("cfgPromoText").value.trim()
-      };
-
-      const res = await callApi("/api/save-chat", "POST", { chatId: activeId, config });
-      if (res.ok) {
-        chats = res.chats;
-        renderUI();
-        showToast("Настройки сохранены!");
-      } else {
-        showToast(res.error || "Ошибка сохранения", "err");
-      }
-    }
-
-    async function addChat() {
-      if (!connected) return showToast("Сначала подключите сервер", "err");
-      const chatId = document.getElementById("newChatId").value.trim();
-      const city = document.getElementById("newChatCity").value.trim() || "Нижний Уфалей";
-      if (!chatId) return showToast("Введите ID чата", "err");
-
-      const res = await callApi("/api/save-chat", "POST", { chatId, config: { city } });
-      if (res.ok) {
-        chats = res.chats;
-        activeId = chatId;
-        localStorage.setItem("bazar_active_chat", chatId);
-        document.getElementById("newChatId").value = "";
-        document.getElementById("newChatCity").value = "";
-        renderUI();
-        showToast("Площадка добавлена!");
-      } else {
-        showToast(res.error || "Ошибка добавления", "err");
-      }
-    }
-
-    async function removeChat(id) {
-      if (!confirm("Удалить площадку из списка?")) return;
-      const res = await callApi("/api/delete-chat", "POST", { chatId: id });
-      if (res.ok) {
-        chats = res.chats;
-        activeId = "";
-        renderUI();
-        showToast("Удалено");
-      }
-    }
-
-    async function runAction(action) {
-      if (!connected) return showToast("Нет связи с сервером", "err");
-      if (!activeId) return showToast("Сначала выберите барахолку", "err");
-
-      const prize = document.getElementById("prizeInput").value.trim();
-      showToast("Выполняю...");
-      const res = await callApi("/api/action", "POST", { chatId: activeId, action, payload: { prize } });
-      if (res.ok) {
-        showToast("✅ Отправлено в чат!");
-      } else {
-        showToast("❌ " + (res.error || "Ошибка отправки"), "err");
-      }
-    }
-  </script>
+  if (state.workerUrl && state.adminPin) {
+    loadState();
+  }
+</script>
 </body>
 </html>
