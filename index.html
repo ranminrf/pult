@@ -272,6 +272,7 @@
       <input type="password" id="inputMaxToken" placeholder="Вставьте токен MAX...">
 
       <button class="btn btn-primary" onclick="saveSecrets()">🔐 Сохранить ключи в базу бота</button>
+      <button class="btn btn-green" onclick="bindMaxWebhook()">🔗 Привязать вебхук MAX</button>
     </div>
 
     <div class="card">
@@ -409,6 +410,21 @@
         showToast("🔐 Ключи надёжно сохранены в BOT_KV!");
       } else {
         showToast(res.error || "Ошибка сохранения ключей", "err");
+      }
+    }
+
+    async function bindMaxWebhook() {
+      if (!connected) return showToast("Сначала подключите сервер", "err");
+      showToast("Привязываю вебхук MAX...");
+      try {
+        const res = await callApi("/api/bind-max", "POST");
+        if (res.ok) {
+          showToast("✅ " + (res.note || "Вебхук MAX привязан!"));
+        } else {
+          showToast("❌ " + (res.error || "Ошибка привязки MAX"), "err");
+        }
+      } catch (e) {
+        showToast("❌ Ошибка сети при привязке MAX", "err");
       }
     }
 
