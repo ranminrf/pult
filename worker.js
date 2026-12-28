@@ -25,7 +25,7 @@ const BACKUP_GAMES = [
 
 const BACKUP_POLLS = [
   { question: "Что бесит на барахолке больше всего?", options: ["Когда пишут «цена в личку»", "Когда торгуются на 80% ниже цены", "Когда пишут «заберу сегодня» и пропадают"] },
-  { question: "Что чаще всего пылится у вас на балконе или в гараже?", options: ["Запчасти от прошлой машины", "Советская техника и банки", "Велосипед / коляска «на всякий случай»"] },
+  { question: "Что чаще всего пылится у вас на балконе или в гараже?", options: ["Запчасти от прошлой машины", "Советская техника и банки", "Велосипед / коляска «на вся всякий случай»"] },
   { question: "Как вы обычно поступаете со сломанной бытовой техникой?", options: ["Вызываю частного мастера и чиню", "Продаю на запчасти за символические деньги", "Стоит в углу как памятник"] }
 ];
 
@@ -85,13 +85,13 @@ async function handleAdminApi(url, request, env) {
   const headers = { ...CORS_HEADERS, "Content-Type": "application/json" };
 
   if (!env.BOT_KV) {
-    return new Response(JSON.stringify({ ok: false, error: "В Cloudflare не привязана база BOT_KV (Settings -> Bindings)" }), { status: 500, headers });
+    return new Response(JSON.stringify({ ok: false, error: "В Cloudflare не привязана база BOT_KV" }), { status: 500, headers });
   }
 
   const pin = request.headers.get("X-Admin-Pin");
   const validPin = getKey(env, "ADMIN_PIN");
   if (pin !== validPin) {
-    return new Response(JSON.stringify({ ok: false, error: "Неверный ПИН-код (нужен " + validPin + ")" }), { status: 401, headers });
+    return new Response(JSON.stringify({ ok: false, error: "Неверный ПИН-код" }), { status: 401, headers });
   }
 
   if (url.pathname === "/api/state" && request.method === "GET") {
@@ -150,7 +150,29 @@ async function handleAdminApi(url, request, env) {
 
 async function handleTelegram(update, env) {
   const msg = update.message;
-  if (!msg || !msg.text || msg.from?.is_bot) return;
+  if (!msg) return;
+
+  // Автоудаление системных уведомлений (вход, выход, закреп, смена фото/названия)
+  const isServiceMsg = Boolean(
+    msg.new_chat_members ||
+    msg.left_chat_member ||
+    msg.pinned_message ||
+    msg.new_chat_title ||
+    msg.new_chat_photo ||
+    msg.delete_chat_photo
+  );
+
+  if (isServiceMsg) {
+    const tgToken = getKey(env, "TG_TOKEN");
+    await fetch(`https://api.telegram.org/bot${tgToken}/deleteMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: msg.chat.id, message_id: msg.message_id })
+    });
+    return;
+  }
+
+  if (!msg.text || msg.from?.is_bot) return;
 
   const chatId = `tg_${msg.chat.id}`;
   const userName = msg.from.first_name || "Участник";
@@ -261,7 +283,7 @@ async function startPriceGame(chatId, cfg, prize, env) {
 
   if (!data || !data.item || !data.price) {
     data = BACKUP_GAMES[Math.floor(Math.random() * BACKUP_GAMES.length)];
-    note = aiRes.error ? ` (резервный лот, т.к. ${aiRes.error})` : "";
+    note = aiRes.error ? ` (резервный лот)` : "";
   }
 
   const game = { active: true, item: data.item, targetPrice: Number(data.price), prize, guesses: {} };
