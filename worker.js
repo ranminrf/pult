@@ -279,7 +279,11 @@ async function handleIncomingLogic(chatId, userId, userName, text, isReplyToBot,
   if (!isDirect && !isRepair && !isAds && Math.random() > chance) return;
 
   const NL = String.fromCharCode(10);
-  const contextText = history.slice(-12).map(m => `${m.user}: ${m.text}`).join(NL);
+  const recent = history.slice(-12);
+  let contextText = "";
+  for (let i = 0; i < recent.length; i++) {
+    contextText += recent[i].user + ": " + recent[i].text + NL;
+  }
   let extraInstruction = "Поддержи разговор или с юмором прокомментируй объявление.";
 
   if (isRepair) {
@@ -293,7 +297,7 @@ async function handleIncomingLogic(chatId, userId, userName, text, isReplyToBot,
     : "";
 
   const sysPrompt = `${PERSONAS[cfg.persona] || PERSONAS.perekup} Город: ${cfg.city}. ${silenceRule} ${extraInstruction}`;
-  const aiRes = await askGroq(sysPrompt, "Переписка:" + NL + contextText + NL + NL + "Ответ:", env);
+  const aiRes = await askGroq(sysPrompt, "Переписка:" + NL + contextText + NL + "Ответ:", env);
 
   if (aiRes.ok && aiRes.text && !aiRes.text.includes("SILENCE")) {
     await sendMessage(chatId, aiRes.text.trim(), env, msgId);
@@ -303,10 +307,7 @@ async function handleIncomingLogic(chatId, userId, userName, text, isReplyToBot,
 }
 
 async function startPriceGame(chatId, cfg, prize, env) {
-  const prompt = `Придумай один реальный или забавный товар для игры «Угадай цену» на барахолке города ${cfg.city} (например: советский пылесос «Ракета» в коробке, чугунная вафельница СССР, iPhone 11 с разбитым экраном, гиря 24 кг).
-Укажи его адекватную рыночную цену в рублях (целое число).
-Верни ответ СТРОГО в JSON без markdown:
-{"item": "Описание лота (2-3 предложения с юмором)", "price": 1500}`;
+  const prompt = `Придумай один реальный или забавный товар для игры «Угадай цену» на барахолке города ${cfg.city} (например: советский пылесос «Ракета» в коробке, чугунная вафельница СССР, iPhone 11 с разбитым экраном, гиря 24 кг). Укажи его адекватную рыночную цену в рублях (целое число). Верни ответ СТРОГО в JSON без markdown: {"item": "Описание лота (2-3 предложения с юмором)", "price": 1500}`;
 
   const aiRes = await askGroq("Ты ведущий викторины на барахолке.", prompt, env);
   let data = null;
@@ -321,7 +322,7 @@ async function startPriceGame(chatId, cfg, prize, env) {
 
   if (!data || !data.item || !data.price) {
     data = BACKUP_GAMES[Math.floor(Math.random() * BACKUP_GAMES.length)];
-    note = aiRes.error ? ` (резервный лот)` : "";
+    note = aiRes.error ? " (резервный лот)" : "";
   }
 
   const game = { active: true, item: data.item, targetPrice: Number(data.price), prize, guesses: {} };
@@ -404,8 +405,7 @@ async function pickRaffleWinner(chatId, env) {
 }
 
 async function sendPollToChat(chatId, cfg, env) {
-  const prompt = `Придумай смешной и жизненный опрос для городской барахолки (${cfg.city}) про торг, продавцов или находки с балкона.
-Верни строго JSON без markdown: {"question": "Вопрос?", "options": ["Вариант 1", "Вариант 2", "Вариант 3"]}`;
+  const prompt = `Придумай смешной и жизненный опрос для городской барахолки (${cfg.city}) про торг, продавцов или находки с балкона. Верни строго JSON без markdown: {"question": "Вопрос?", "options": ["Вариант 1", "Вариант 2", "Вариант 3"]}`;
   const aiRes = await askGroq("Ты генератор опросов.", prompt, env);
   let poll = null;
 
@@ -437,8 +437,11 @@ async function sendPollToChat(chatId, cfg, env) {
     return { ok: true };
   } else if (chatId.startsWith("max_")) {
     const NL = String.fromCharCode(10);
-    const list = poll.options.map((o, i) => `${i + 1}️⃣ ${o}`).join(NL);
-    return await sendMessage(chatId, `📊 **ОПРОС ДНЯ**${NL}${NL}${poll.question}${NL}${NL}${list}${NL}${NL}Пишите цифру в чат! 👇`, env);
+    let list = "";
+    for (let i = 0; i < poll.options.length; i++) {
+      list += (i + 1) + "️⃣ " + poll.options[i] + NL;
+    }
+    return await sendMessage(chatId, `📊 **ОПРОС ДНЯ**${NL}${NL}${poll.question}${NL}${NL}${list}${NL}Пишите цифру в чат! 👇`, env);
   }
 }
 
@@ -450,7 +453,10 @@ async function sendDigestToChat(chatId, cfg, env) {
   if (history.length < 3) return { ok: false, error: "Слишком мало сообщений за сегодня (нужно минимум 3)" };
 
   const NL = String.fromCharCode(10);
-  const log = history.map(m => `${m.user}: ${m.text}`).join(NL);
+  let log = "";
+  for (let i = 0; i < history.length; i++) {
+    log += history[i].user + ": " + history[i].text + NL;
+  }
   const aiRes = await askGroq(
     `Ты ведущий барахолки г. ${cfg.city}. Сделай смешные итоги дня по переписке: 2-3 ярких лота + шуточная номинация дня. До 700 символов.`,
     log,
