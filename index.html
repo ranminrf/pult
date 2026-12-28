@@ -3,878 +3,453 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#0b1120">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Пульт Бота">
-  <link rel="manifest" href="./manifest.json">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
-  <link rel="apple-touch-icon" href="./icon-192.png">
-  <title>Пульт Барахолки</title>
+  <meta name="theme-color" content="#0f172a">
+  <title>Пульт Бота</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-512.png">
   <style>
     :root {
-      --bg: #0b1120;
-      --surface: #151f32;
-      --surface-2: #1e293b;
-      --border: #2c3b55;
-      --primary: #3b82f6;
-      --primary-dark: #2563eb;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --accent: #3b82f6;
       --green: #10b981;
-      --amber: #f59e0b;
+      --orange: #f59e0b;
       --red: #ef4444;
-      --purple: #8b5cf6;
       --text: #f8fafc;
       --muted: #94a3b8;
-      --radius: 16px;
     }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px 14px 86px; }
+    .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .title-wrap { display: flex; align-items: center; gap: 10px; }
+    .title-wrap img { width: 32px; height: 32px; border-radius: 8px; }
+    .title-wrap h1 { font-size: 18px; margin: 0; font-weight: 700; }
+    .badge { font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 20px; background: var(--orange); color: #0f172a; }
+    .badge.online { background: var(--green); color: #fff; }
+    .badge.err { background: var(--red); color: #fff; }
+    .card { background: var(--card); border-radius: 16px; padding: 14px; margin-bottom: 12px; border: 1px solid rgba(255,255,255,0.05); }
+    .label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
+    input, select, textarea {
+      width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      padding: 11px 12px; border-radius: 10px; font-size: 15px; margin-bottom: 10px; outline: none;
     }
-
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      padding-bottom: 84px;
-      line-height: 1.45;
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    button {
+      width: 100%; border: none; padding: 13px; border-radius: 12px; font-size: 15px; font-weight: 600;
+      cursor: pointer; color: #fff; background: var(--accent); margin-bottom: 8px; transition: opacity 0.15s;
     }
-
-    .header {
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      background: rgba(11, 17, 32, 0.92);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .header-title {
-      font-size: 17px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .header-logo {
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-    }
-
-    .status-pill {
-      font-size: 12px;
-      font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(148, 163, 184, 0.16);
-      color: var(--muted);
-    }
-
-    .status-pill.demo {
-      background: rgba(245, 158, 11, 0.18);
-      color: #fbbf24;
-    }
-
-    .status-pill.online {
-      background: rgba(16, 185, 129, 0.18);
-      color: #34d399;
-    }
-
-    .install-banner {
-      background: linear-gradient(135deg, #1d4ed8, #0f172a);
-      border: 1px solid #3b82f6;
-      border-radius: var(--radius);
-      padding: 12px 14px;
-      margin-bottom: 14px;
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .install-banner.show {
-      display: flex;
-    }
-
-    .container {
-      max-width: 540px;
-      margin: 0 auto;
-      padding: 14px 16px;
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-      margin-bottom: 14px;
-    }
-
-    .card-title {
-      font-size: 15px;
-      font-weight: 700;
-      margin: 0 0 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .label {
-      display: block;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 6px;
-      font-weight: 500;
-    }
-
-    input[type="text"],
-    input[type="url"],
-    input[type="password"],
-    select,
-    textarea {
-      width: 100%;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 12px 14px;
-      border-radius: 12px;
-      font-size: 15px;
-      margin-bottom: 12px;
-      outline: none;
-    }
-
-    input:focus, select:focus, textarea:focus {
-      border-color: var(--primary);
-    }
-
-    .btn {
-      width: 100%;
-      border: none;
-      border-radius: 12px;
-      padding: 13px 14px;
-      font-size: 14px;
-      font-weight: 600;
-      color: #fff;
-      background: var(--primary);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      transition: transform 0.1s ease, opacity 0.15s ease;
-    }
-
-    .btn:active {
-      transform: scale(0.98);
-    }
-
-    .btn-green { background: var(--green); color: #052e16; }
-    .btn-amber { background: var(--amber); color: #1c1917; }
+    button:active { opacity: 0.8; }
+    .btn-green { background: var(--green); }
+    .btn-orange { background: var(--orange); color: #0f172a; }
     .btn-red { background: var(--red); }
-    .btn-purple { background: var(--purple); }
-    .btn-ghost {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    .toggle-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 12px 0;
-      border-bottom: 1px solid rgba(44, 59, 85, 0.55);
-    }
-
-    .toggle-item:last-child {
-      border-bottom: none;
-      padding-bottom: 2px;
-    }
-
-    .toggle-info b {
-      display: block;
-      font-size: 14px;
-      margin-bottom: 2px;
-    }
-
-    .toggle-info span {
-      display: block;
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .switch {
-      position: relative;
-      display: inline-block;
-      width: 48px;
-      height: 28px;
-      flex-shrink: 0;
-    }
-
-    .switch input {
-      opacity: 0;
-      width: 0;
-      height: 0;
-    }
-
-    .slider {
-      position: absolute;
-      cursor: pointer;
-      inset: 0;
-      background-color: var(--surface-2);
-      border: 1px solid var(--border);
-      transition: .2s;
-      border-radius: 34px;
-    }
-
-    .slider:before {
-      position: absolute;
-      content: "";
-      height: 20px;
-      width: 20px;
-      left: 3px;
-      bottom: 3px;
-      background-color: #cbd5e1;
-      transition: .2s;
-      border-radius: 50%;
-    }
-
-    input:checked + .slider {
-      background-color: var(--green);
-      border-color: var(--green);
-    }
-
-    input:checked + .slider:before {
-      transform: translateX(20px);
-      background-color: #ffffff;
-    }
-
-    input[type="range"] {
-      width: 100%;
-      accent-color: var(--primary);
-      margin: 6px 0 14px;
-    }
-
-    .city-chip-list {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding-bottom: 6px;
-      margin-bottom: 12px;
-    }
-
-    .city-chip {
-      padding: 8px 14px;
-      border-radius: 999px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 13px;
-      font-weight: 600;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-
-    .city-chip.active {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #fff;
-    }
-
-    .preview-box {
-      background: #090d16;
-      border: 1px dashed var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      font-size: 13px;
-      color: #e2e8f0;
-      white-space: pre-line;
-      margin-top: 10px;
-    }
-
-    .preview-tag {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--amber);
-      font-weight: 700;
-      margin-bottom: 6px;
-      display: block;
-    }
-
-    .bottom-nav {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background: rgba(21, 31, 50, 0.96);
-      backdrop-filter: blur(10px);
-      border-top: 1px solid var(--border);
-      display: flex;
-      justify-content: space-around;
-      padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
-      z-index: 60;
-    }
-
-    .nav-btn {
-      background: none;
-      border: none;
-      color: var(--muted);
-      font-size: 11px;
-      font-weight: 600;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 3px;
-      cursor: pointer;
-      padding: 4px 10px;
-    }
-
-    .nav-btn span.ico {
-      font-size: 19px;
-    }
-
-    .nav-btn.active {
-      color: var(--primary);
-    }
-
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .row-switch { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .row-switch:last-child { border-bottom: none; }
+    input[type="checkbox"] { width: 22px; height: 22px; margin: 0; accent-color: var(--green); }
     .tab-page { display: none; }
     .tab-page.active { display: block; }
-
+    .nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #162032; border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 0 8px; z-index: 100;
+    }
+    .nav-btn {
+      background: transparent; border: none; color: var(--muted); margin: 0; padding: 4px;
+      font-size: 11px; font-weight: 500; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    }
+    .nav-btn span.ico { font-size: 19px; }
+    .nav-btn.active { color: var(--accent); font-weight: 700; }
+    .chat-chip {
+      display: flex; align-items: center; justify-content: space-between; padding: 11px 12px;
+      background: var(--bg); border-radius: 10px; margin-bottom: 8px; border: 1px solid var(--border);
+    }
+    .chat-chip.selected { border-color: var(--green); background: rgba(16, 185, 129, 0.08); }
     .toast {
-      position: fixed;
-      top: 68px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: var(--green);
-      color: #052e16;
-      font-weight: 700;
-      font-size: 13px;
-      padding: 10px 18px;
-      border-radius: 999px;
-      z-index: 100;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
-      display: none;
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: var(--green);
+      color: #fff; padding: 10px 18px; border-radius: 20px; font-size: 14px; font-weight: 600;
+      display: none; z-index: 999; box-shadow: 0 6px 20px rgba(0,0,0,0.45); max-width: 90%; text-align: center;
     }
   </style>
 </head>
 <body>
 
   <div class="header">
-    <div class="header-title">
-      <img src="./icon-192.png" alt="Logo" class="header-logo">
-      <span>Пульт Барахолки</span>
+    <div class="title-wrap">
+      <img src="icon-192.png" alt="Logo" onerror="this.style.display='none'">
+      <h1>Пульт Бота</h1>
     </div>
-    <div class="status-pill demo" id="connBadge">Демо-режим</div>
+    <span class="badge" id="connBadge">Проверка...</span>
   </div>
 
-  <div class="toast" id="toast">Сохранено</div>
-
-  <div class="container">
-
-    <!-- БАННЕР УСТАНОВКИ PWA -->
-    <div class="install-banner" id="installBanner">
-      <div style="font-size:13px;">
-        <b>📲 Установить как приложение</b><br>
-        <span style="color:#cbd5e1; font-size:12px;">Добавить иконку на экран смартфона</span>
-      </div>
-      <button class="btn btn-green" style="width:auto; padding:9px 14px; font-size:13px;" onclick="installPWA()">Установить</button>
-    </div>
-
-    <!-- БЫСТРЫЙ ВЫБОР ГОРОДА / КАНАЛА -->
-    <div class="city-chip-list" id="cityChips"></div>
-
-    <!-- ВКЛАДКА 1: ИГРЫ, ОПРОСЫ И РОЗЫГРЫШИ -->
-    <div class="tab-page active" id="tab-games">
-      <div class="card">
-        <div class="card-title">
-          <span>🎯 Мини-игра «Угадай цену»</span>
-          <span style="font-size:12px; color:var(--muted)" id="activeCityLabel1">Верхний Уфалей</span>
-        </div>
-        <span class="label">Приз победителю (настраивается перед игрой)</span>
-        <input type="text" id="gamePrizeInput" placeholder="Например: Закреп объявления на 3 дня">
-        <div class="grid-2">
-          <button class="btn btn-green" onclick="runDemoOrApi('game_start')">▶ Запустить игру</button>
-          <button class="btn btn-red" onclick="runDemoOrApi('game_stop')">🏁 Стоп и итоги</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">
-          <span>🎁 Быстрый розыгрыш</span>
-        </div>
-        <span class="label">Приз розыгрыша (участники пишут «УЧАСТВУЮ»)</span>
-        <input type="text" id="rafflePrizeInput" placeholder="Например: Бесплатная диагностика / 500 ₽">
-        <div class="grid-2">
-          <button class="btn btn-amber" onclick="runDemoOrApi('raffle_start')">▶ Старт розыгрыша</button>
-          <button class="btn btn-red" onclick="runDemoOrApi('raffle_stop')">🎉 Выбрать победителя</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">
-          <span>📊 Опросы и сводки вручную</span>
-        </div>
-        <div class="grid-2">
-          <button class="btn btn-ghost" onclick="runDemoOrApi('poll')">📊 Опрос сейчас</button>
-          <button class="btn btn-ghost" onclick="runDemoOrApi('digest')">🌙 Итоги дня</button>
-        </div>
-
-        <div class="preview-box" id="actionPreview">
-          <span class="preview-tag">Предпросмотр сообщения бота</span>
-          Нажмите любую кнопку выше — здесь появится пример того, что бот опубликует в выбранном канале Telegram и MAX.
-        </div>
-      </div>
-    </div>
-
-    <!-- ВКЛАДКА 2: ПЕРСОНАЖ И УМНОЕ МОЛЧАНИЕ -->
-    <div class="tab-page" id="tab-bot">
-      <div class="card">
-        <div class="card-title">
-          <span>🎭 Характер и поведение</span>
-          <span style="font-size:12px; color:var(--muted)" id="activeCityLabel2">Верхний Уфалей</span>
-        </div>
-
-        <span class="label">Персонаж бота в этом чате</span>
-        <select id="cfgPersona" onchange="saveCurrentCityLocal()">
-          <option value="perekup">😎 Перекуп Вася (торг, юмор, «не бита не крашена»)</option>
-          <option value="starozhil">👴 Местный старожил (байки, советы, уют)</option>
-          <option value="humorist">🎤 Юморист-стендапер (острые шутки про лоты)</option>
-        </select>
-
-        <span class="label">Активность в обычной ленте: <b id="chanceLabel" style="color:var(--text)">15%</b></span>
-        <input type="range" id="cfgChance" min="0" max="100" value="15" oninput="document.getElementById('chanceLabel').innerText = this.value + '%'; saveCurrentCityLocal()">
-
-        <div class="toggle-item">
-          <div class="toggle-info">
-            <b>🤫 Умное молчание</b>
-            <span>Бот не спамит на скучные объявления</span>
-          </div>
-          <label class="switch">
-            <input type="checkbox" id="cfgSilence" checked onchange="saveCurrentCityLocal()">
-            <span class="slider"></span>
-          </label>
-        </div>
-
-        <div class="toggle-item">
-          <div class="toggle-info">
-            <b>📊 Авто-опрос дня (13:00)</b>
-            <span>Ежедневное голосование для охватов</span>
-          </div>
-          <label class="switch">
-            <input type="checkbox" id="cfgPoll" checked onchange="saveCurrentCityLocal()">
-            <span class="slider"></span>
-          </label>
-        </div>
-
-        <div class="toggle-item">
-          <div class="toggle-info">
-            <b>🌙 Вечерние итоги дня (21:00)</b>
-            <span>Смешной дайджест лучших лотов за сутки</span>
-          </div>
-          <label class="switch">
-            <input type="checkbox" id="cfgDigest" checked onchange="saveCurrentCityLocal()">
-            <span class="slider"></span>
-          </label>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title"><span>🔧 Нативная рекомендация и реклама</span></div>
-
-        <div class="toggle-item" style="padding-top:0;">
-          <div class="toggle-info">
-            <b>Авто-совет по ремонту техники</b>
-            <span>Включать в Уфалее, выключать в других городах</span>
-          </div>
-          <label class="switch">
-            <input type="checkbox" id="cfgRepair" checked onchange="saveCurrentCityLocal()">
-            <span class="slider"></span>
-          </label>
-        </div>
-
-        <span class="label" style="margin-top:10px;">Текст ответа бота (ваш ремонт или прайс рекламы)</span>
-        <textarea id="cfgPromoText" rows="3" onchange="saveCurrentCityLocal()"></textarea>
-
-        <button class="btn btn-green" onclick="syncToServer()">💾 Сохранить настройки</button>
-      </div>
-    </div>
-
-    <!-- ВКЛАДКА 3: КАНАЛЫ И ГОРОДА -->
-    <div class="tab-page" id="tab-cities">
-      <div class="card">
-        <div class="card-title"><span>➕ Добавить канал / город</span></div>
-        <span class="label">Название города / канала</span>
-        <input type="text" id="newCityName" placeholder="Например: Челябинск (Telegram)">
-
-        <span class="label">Площадка</span>
-        <select id="newCityPlatform">
-          <option value="tg">Telegram</option>
-          <option value="max">MAX</option>
-        </select>
-
-        <span class="label">ID чата (узнаётся позже командой /chatid)</span>
-        <input type="text" id="newCityId" placeholder="Можно оставить пустым на этапе теста">
-
-        <button class="btn btn-purple" onclick="addNewCity()">+ Добавить в список</button>
-      </div>
-
-      <div class="card">
-        <div class="card-title"><span>📋 Подключенные площадки</span></div>
-        <div id="citiesManageList"></div>
-      </div>
-    </div>
-
-    <!-- ВКЛАДКА 4: ПОДКЛЮЧЕНИЕ CLOUDFLARE -->
-    <div class="tab-page" id="tab-server">
-      <div class="card">
-        <div class="card-title"><span>☁️ Связь с сервером (Cloudflare)</span></div>
-        <p style="font-size:13px; color:var(--muted); margin-top:0;">
-          Сейчас пульт работает в <b>Демо-режиме</b> — вы можете проверять все кнопки без сервера. Когда развернём Cloudflare Worker, впишите сюда его адрес и ваш ПИН-код.
-        </p>
-
-        <span class="label">URL вашего Cloudflare Worker</span>
-        <input type="url" id="workerUrlInput" placeholder="https://baraholka-bot.ваш-ник.workers.dev">
-
-        <span class="label">Секретный ПИН-код (ADMIN_PIN)</span>
-        <input type="password" id="adminPinInput" placeholder="Например: 7890">
-
-        <div class="grid-2">
-          <button class="btn btn-green" onclick="connectRealServer()">🔌 Подключить</button>
-          <button class="btn btn-ghost" onclick="enableDemoMode()">🧪 Демо-режим</button>
-        </div>
-      </div>
-    </div>
-
+  <!-- БЫСТРЫЙ ВЫБОР ЧАТА СВЕРХУ -->
+  <div class="card" style="padding: 10px 12px;">
+    <span class="label">Активная барахолка</span>
+    <select id="activeChatSelect" style="margin-bottom: 0;" onchange="onSelectChat()"></select>
   </div>
 
-  <!-- НИЖНЕЕ МЕНЮ -->
-  <nav class="bottom-nav">
-    <button class="nav-btn active" onclick="switchTab('games', this)">
-      <span class="ico">🎮</span>
-      <span>Игры</span>
-    </button>
-    <button class="nav-btn" onclick="switchTab('bot', this)">
-      <span class="ico">🤖</span>
-      <span>Характер</span>
-    </button>
-    <button class="nav-btn" onclick="switchTab('cities', this)">
-      <span class="ico">🏙️</span>
-      <span>Города</span>
-    </button>
-    <button class="nav-btn" onclick="switchTab('server', this)">
-      <span class="ico">☁️</span>
-      <span>Сервер</span>
-    </button>
+  <!-- ВКЛАДКА 1: ИГРЫ И ОПРОСЫ -->
+  <div id="tab-games" class="tab-page active">
+    <div class="card">
+      <span class="label">🎁 Приз победителю (перед стартом игры или розыгрыша)</span>
+      <input type="text" id="prizeField" placeholder="Например: Бесплатный закреп на 3 дня">
+
+      <div class="grid-2">
+        <button class="btn-green" onclick="sendAction('game_start')">🎯 Старт «Угадай цену»</button>
+        <button class="btn-red" onclick="sendAction('game_stop')">🏆 Стоп игры (Итог)</button>
+      </div>
+      <div class="grid-2">
+        <button class="btn-orange" onclick="sendAction('raffle_start')">🎁 Старт розыгрыша</button>
+        <button class="btn-red" onclick="sendAction('raffle_stop')">🎉 Выбрать победителя</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="label">⚡ Быстрые публикации в чат</span>
+      <div class="grid-2">
+        <button class="btn-outline" onclick="sendAction('poll')">📊 Запустить опрос</button>
+        <button class="btn-outline" onclick="sendAction('digest')">🌙 Итоги дня сейчас</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 2: ХАРАКТЕР И РЕКЛАМА -->
+  <div id="tab-persona" class="tab-page">
+    <div class="card">
+      <span class="label">Город / посёлок площадки</span>
+      <input type="text" id="cfgCity" placeholder="Нижний Уфалей">
+
+      <span class="label">Персонаж ведущего</span>
+      <select id="cfgPersona">
+        <option value="perekup">😎 Перекуп Вася (торг и шутки)</option>
+        <option value="starozhil">👴 Местный старожил (байки и уют)</option>
+        <option value="humorist">🎤 Юморист-стендапер (шоу из чата)</option>
+      </select>
+
+      <span class="label">Активность в обычной ленте: <b id="chanceLabel">15%</b></span>
+      <input type="range" id="cfgChance" min="0" max="100" value="15" oninput="document.getElementById('chanceLabel').innerText=this.value+'%'">
+
+      <div class="row-switch">
+        <span>🤫 Умное молчание (не спамить)</span>
+        <input type="checkbox" id="cfgSilence">
+      </div>
+      <div class="row-switch">
+        <span>📊 Авто-опрос днём (13:00)</span>
+        <input type="checkbox" id="cfgPoll">
+      </div>
+      <div class="row-switch">
+        <span>🌙 Авто-итоги вечером (21:00)</span>
+        <input type="checkbox" id="cfgDigest">
+      </div>
+      <div class="row-switch">
+        <span>🔧 Рекомендовать мой ремонт техники</span>
+        <input type="checkbox" id="cfgRepair">
+      </div>
+
+      <span class="label" style="margin-top: 10px;">Текст ответа бота (ремонт или прайс рекламы)</span>
+      <textarea id="cfgPromoText" rows="4"></textarea>
+
+      <button class="btn-green" onclick="saveCurrentChat()">💾 Сохранить настройки чата</button>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 3: ГОРОДА И ЧАТЫ -->
+  <div id="tab-cities" class="tab-page">
+    <div class="card">
+      <span class="label">Добавить новую группу (Telegram или MAX)</span>
+      <input type="text" id="addChatId" placeholder="ID чата (из команды /chatid, напр. tg_-100...)">
+      <input type="text" id="addChatCity" placeholder="Название города (напр. Нижний Уфалей)">
+      <button class="btn-green" onclick="addNewChat()">+ Добавить площадку</button>
+    </div>
+
+    <div class="card">
+      <span class="label">Подключённые площадки</span>
+      <div id="chatsList"></div>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 4: СЕРВЕР -->
+  <div id="tab-server" class="tab-page">
+    <div class="card">
+      <span class="label">Адрес Cloudflare Worker</span>
+      <input type="url" id="srvUrl" placeholder="https://pult.romanminakow.workers.dev">
+      <span class="label">Секретный ПИН-код (ADMIN_PIN)</span>
+      <input type="password" id="srvPin" placeholder="2406">
+      <button class="btn-green" onclick="connectServer(true)">🔌 Подключиться и сохранить</button>
+      <button class="btn-outline" onclick="switchToDemo()">Включить демо-просмотр</button>
+    </div>
+  </div>
+
+  <!-- НИЖНЯЯ НАВИГАЦИЯ -->
+  <nav class="nav">
+    <button class="nav-btn active" onclick="openTab('games', this)"><span class="ico">🎮</span>Игры</button>
+    <button class="nav-btn" onclick="openTab('persona', this)"><span class="ico">🎭</span>Характер</button>
+    <button class="nav-btn" onclick="openTab('cities', this)"><span class="ico">🏙️</span>Города</button>
+    <button class="nav-btn" onclick="openTab('server', this)"><span class="ico">⚙️</span>Сервер</button>
   </nav>
 
-  <script>
-    // Регистрация Service Worker для полноценного PWA
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
-    }
+  <div class="toast" id="toast">Готово</div>
 
-    let deferredPrompt = null;
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-      document.getElementById('installBanner').classList.add('show');
+  <script>
+    const DEFAULT_WORKER = "https://pult.romanminakow.workers.dev";
+    let isDemo = false;
+    let chats = {};
+    let currentChatId = "";
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const savedUrl = localStorage.getItem("bazar_worker_url") || DEFAULT_WORKER;
+      const savedPin = localStorage.getItem("bazar_admin_pin") || "";
+      document.getElementById("srvUrl").value = savedUrl;
+      document.getElementById("srvPin").value = savedPin;
+
+      if (savedUrl && savedPin) {
+        connectServer(false);
+      } else {
+        switchToDemo();
+      }
     });
 
-    async function installPWA() {
-      if (!deferredPrompt) {
-        showToast("Откройте меню браузера (⋮) → Добавить на гл. экран");
-        return;
-      }
-      deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      if (outcome === 'accepted') {
-        document.getElementById('installBanner').classList.remove('show');
-      }
-      deferredPrompt = null;
-    }
-
-    const DEFAULT_CITIES = {
-      "ufaley_tg": {
-        city: "Верхний Уфалей (TG)",
-        platform: "tg",
-        chatId: "",
-        persona: "perekup",
-        replyChance: 15,
-        smartSilence: true,
-        dailyPoll: true,
-        dailyDigest: true,
-        repairPromo: true,
-        promoText: "Частный мастер Роман в Верхнем Уфалее: ремонт стиральных машин и электроплит с выездом, запчасти в наличии, гарантия. Тел: +7 (982) 304-44-20 (MAX / WhatsApp)"
-      },
-      "ufaley_max": {
-        city: "Верхний Уфалей (MAX)",
-        platform: "max",
-        chatId: "",
-        persona: "starozhil",
-        replyChance: 20,
-        smartSilence: true,
-        dailyPoll: true,
-        dailyDigest: true,
-        repairPromo: true,
-        promoText: "Частный мастер Роман в Верхнем Уфалее: ремонт стиральных машин и электроплит с выездом, запчасти в наличии, гарантия. Тел: +7 (982) 304-44-20 (MAX / WhatsApp)"
-      }
-    };
-
-    let state = {
-      isLive: false,
-      workerUrl: "",
-      adminPin: "",
-      activeKey: "ufaley_tg",
-      cities: JSON.parse(localStorage.getItem("pult_cities_v1")) || DEFAULT_CITIES
-    };
-
-    window.onload = () => {
-      const savedUrl = localStorage.getItem("pult_worker_url");
-      const savedPin = localStorage.getItem("pult_admin_pin");
-      if (savedUrl) document.getElementById("workerUrlInput").value = savedUrl;
-      if (savedPin) document.getElementById("adminPinInput").value = savedPin;
-      renderAll();
-    };
-
-    function showToast(text, isErr = false) {
+    function toast(msg, isError = false) {
       const el = document.getElementById("toast");
-      el.innerText = text;
-      el.style.background = isErr ? "#ef4444" : "#10b981";
-      el.style.color = isErr ? "#fff" : "#052e16";
+      el.innerText = msg;
+      el.style.background = isError ? "#ef4444" : "#10b981";
       el.style.display = "block";
-      setTimeout(() => { el.style.display = "none"; }, 2400);
+      clearTimeout(window._tTimer);
+      window._tTimer = setTimeout(() => el.style.display = "none", 3000);
     }
 
-    function switchTab(tabName, btn) {
+    function openTab(name, btn) {
       document.querySelectorAll(".tab-page").forEach(p => p.classList.remove("active"));
       document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
-      document.getElementById("tab-" + tabName).classList.add("active");
+      document.getElementById("tab-" + name).classList.add("active");
       btn.classList.add("active");
     }
 
-    function renderAll() {
-      const keys = Object.keys(state.cities);
-      if (!state.cities[state.activeKey]) state.activeKey = keys[0];
+    function setBadge(state, text) {
+      const b = document.getElementById("connBadge");
+      b.className = "badge " + state;
+      b.innerText = text;
+    }
 
-      const chips = document.getElementById("cityChips");
-      chips.innerHTML = "";
-      keys.forEach(k => {
-        const c = state.cities[k];
-        const div = document.createElement("div");
-        div.className = "city-chip" + (k === state.activeKey ? " active" : "");
-        div.innerText = (c.platform === "max" ? "🟣 " : "✈️ ") + c.city;
-        div.onclick = () => {
-          state.activeKey = k;
-          renderAll();
+    function switchToDemo() {
+      isDemo = true;
+      setBadge("", "Демо-режим");
+      if (Object.keys(chats).length === 0) {
+        chats = {
+          "demo_1": {
+            city: "Нижний Уфалей (Демо)",
+            persona: "perekup",
+            replyChance: 15,
+            smartSilence: true,
+            dailyPoll: true,
+            dailyDigest: true,
+            repairPromo: true,
+            promoText: "частный мастер Роман (Нижний Уфалей): ремонт стиральных машин на дому, тел. +7 (982) 304-44-20"
+          }
         };
-        chips.appendChild(div);
-      });
+      }
+      renderChats();
+    }
 
-      const cur = state.cities[state.activeKey];
-      document.getElementById("activeCityLabel1").innerText = cur.city;
-      document.getElementById("activeCityLabel2").innerText = cur.city;
+    async function api(path, method = "GET", body = null) {
+      const url = document.getElementById("srvUrl").value.trim().replace(/\/$/, "");
+      const pin = document.getElementById("srvPin").value.trim();
+      const opts = {
+        method,
+        headers: { "Content-Type": "application/json", "X-Admin-Pin": pin }
+      };
+      if (body) opts.body = JSON.stringify(body);
+      const res = await fetch(url + path, opts);
+      return await res.json();
+    }
 
-      document.getElementById("cfgPersona").value = cur.persona;
-      document.getElementById("cfgChance").value = cur.replyChance;
-      document.getElementById("chanceLabel").innerText = cur.replyChance + "%";
-      document.getElementById("cfgSilence").checked = cur.smartSilence;
-      document.getElementById("cfgPoll").checked = cur.dailyPoll;
-      document.getElementById("cfgDigest").checked = cur.dailyDigest;
-      document.getElementById("cfgRepair").checked = cur.repairPromo;
-      document.getElementById("cfgPromoText").value = cur.promoText;
+    async function connectServer(showNotification) {
+      const url = document.getElementById("srvUrl").value.trim();
+      const pin = document.getElementById("srvPin").value.trim();
+      if (!url || !pin) {
+        if (showNotification) toast("Введите адрес сервера и ПИН-код", true);
+        return;
+      }
 
-      const list = document.getElementById("citiesManageList");
+      setBadge("", "Подключение...");
+      try {
+        const data = await api("/api/state");
+        if (!data.ok) {
+          setBadge("err", "Ошибка ПИН");
+          toast(data.error || "Неверный ПИН-код", true);
+          return;
+        }
+
+        localStorage.setItem("bazar_worker_url", url);
+        localStorage.setItem("bazar_admin_pin", pin);
+        isDemo = false;
+        chats = data.chats || {};
+        setBadge("online", "Онлайн");
+        renderChats();
+        if (showNotification) toast("Сервер подключён и сохранён!");
+      } catch (e) {
+        setBadge("err", "Нет связи");
+        if (showNotification) toast("Не удалось связаться с воркером", true);
+      }
+    }
+
+    function renderChats() {
+      const sel = document.getElementById("activeChatSelect");
+      const list = document.getElementById("chatsList");
+      const savedChat = localStorage.getItem("bazar_selected_chat");
+      const keys = Object.keys(chats);
+
+      sel.innerHTML = "";
       list.innerHTML = "";
-      keys.forEach(k => {
-        const c = state.cities[k];
-        const row = document.createElement("div");
-        row.className = "toggle-item";
-        row.innerHTML = `
-          <div class="toggle-info">
-            <b>${c.platform === "max" ? "🟣" : "✈️"} ${c.city}</b>
-            <span>ID: ${c.chatId || "не привязан (настройка после запуска)"}</span>
+
+      if (keys.length === 0) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.text = "Нет чатов — добавьте во вкладке «Города»";
+        sel.appendChild(opt);
+        list.innerHTML = "<div style='color:var(--muted);font-size:13px;'>Пока нет добавленных чатов. Отправьте /chatid в группу и вставьте ID выше.</div>";
+        return;
+      }
+
+      keys.forEach(id => {
+        const c = chats[id];
+        const opt = document.createElement("option");
+        opt.value = id;
+        opt.text = `${c.city || "Чат"} (${id})`;
+        sel.appendChild(opt);
+
+        const item = document.createElement("div");
+        item.className = "chat-chip" + (id === currentChatId ? " selected" : "");
+        item.innerHTML = `
+          <div onclick="pickChat('${id}')" style="flex:1;cursor:pointer;">
+            <div style="font-weight:600;font-size:14px;">${c.city || "Чат"}</div>
+            <div style="font-size:12px;color:var(--muted);">${id}</div>
           </div>
-          ${keys.length > 1 ? `<button class="btn btn-red" style="width:auto; padding:8px 12px; font-size:12px;" onclick="deleteCity('${k}')">Удалить</button>` : ""}
+          <button class="btn-red" style="width:auto;padding:6px 10px;margin:0;font-size:12px;" onclick="deleteChat('${id}')">Удалить</button>
         `;
-        list.appendChild(row);
+        list.appendChild(item);
       });
+
+      if (currentChatId && chats[currentChatId]) {
+        sel.value = currentChatId;
+      } else if (savedChat && chats[savedChat]) {
+        sel.value = savedChat;
+      } else {
+        sel.value = keys[0];
+      }
+      onSelectChat();
     }
 
-    function saveCurrentCityLocal() {
-      const cur = state.cities[state.activeKey];
-      cur.persona = document.getElementById("cfgPersona").value;
-      cur.replyChance = Number(document.getElementById("cfgChance").value);
-      cur.smartSilence = document.getElementById("cfgSilence").checked;
-      cur.dailyPoll = document.getElementById("cfgPoll").checked;
-      cur.dailyDigest = document.getElementById("cfgDigest").checked;
-      cur.repairPromo = document.getElementById("cfgRepair").checked;
-      cur.promoText = document.getElementById("cfgPromoText").value.trim();
-      localStorage.setItem("pult_cities_v1", JSON.stringify(state.cities));
+    function pickChat(id) {
+      document.getElementById("activeChatSelect").value = id;
+      onSelectChat();
+      renderChats();
     }
 
-    function addNewCity() {
-      const name = document.getElementById("newCityName").value.trim();
-      const platform = document.getElementById("newCityPlatform").value;
-      const chatId = document.getElementById("newCityId").value.trim();
-      if (!name) return showToast("Введите название города", true);
+    function onSelectChat() {
+      currentChatId = document.getElementById("activeChatSelect").value;
+      if (currentChatId) localStorage.setItem("bazar_selected_chat", currentChatId);
+      const c = chats[currentChatId];
+      if (!c) return;
 
-      const key = "city_" + Date.now();
-      state.cities[key] = {
-        city: name,
-        platform,
-        chatId,
-        persona: "perekup",
-        replyChance: 15,
-        smartSilence: true,
-        dailyPoll: true,
-        dailyDigest: true,
-        repairPromo: false,
-        promoText: "По вопросам рекламы и закрепа объявлений в чате пишите администратору."
-      };
-      state.activeKey = key;
-      localStorage.setItem("pult_cities_v1", JSON.stringify(state.cities));
-      document.getElementById("newCityName").value = "";
-      document.getElementById("newCityId").value = "";
-      renderAll();
-      showToast("Город добавлен!");
+      document.getElementById("cfgCity").value = c.city || "";
+      document.getElementById("cfgPersona").value = c.persona || "perekup";
+      document.getElementById("cfgChance").value = c.replyChance ?? 15;
+      document.getElementById("chanceLabel").innerText = (c.replyChance ?? 15) + "%";
+      document.getElementById("cfgSilence").checked = Boolean(c.smartSilence);
+      document.getElementById("cfgPoll").checked = Boolean(c.dailyPoll);
+      document.getElementById("cfgDigest").checked = Boolean(c.dailyDigest);
+      document.getElementById("cfgRepair").checked = Boolean(c.repairPromo);
+      document.getElementById("cfgPromoText").value = c.promoText || "";
     }
 
-    function deleteCity(key) {
-      delete state.cities[key];
-      localStorage.setItem("pult_cities_v1", JSON.stringify(state.cities));
-      renderAll();
-      showToast("Удалено");
-    }
-
-    async function runDemoOrApi(action) {
-      const cur = state.cities[state.activeKey];
-      const gamePrize = document.getElementById("gamePrizeInput").value.trim() || "Закреп объявления на 3 дня";
-      const rafflePrize = document.getElementById("rafflePrizeInput").value.trim() || "Сюрприз от барахолки";
-      const preview = document.getElementById("actionPreview");
-
-      const demoTexts = {
-        game_start: `🎯 МИНИ-ИГРА «УГАДАЙ ЦЕНУ» (${cur.city})!
-
-Лот: Легендарный советский пылесос «Ракета» 1984 года, гудит как Боинг, но всасывает даже ковры от соседей!
-
-🎁 Приз победителю: ${gamePrize}
-
-Пишите вашу цену в рублях одним числом в чат!`,
-        game_stop: `🏆 ИТОГИ ИГРЫ «УГАДАЙ ЦЕНУ»!
-
-Реальная цена лота: 1 800 ₽
-🥇 Победитель: Алексей (ставка: 1 750 ₽)!
-🎁 Приз: ${gamePrize}`,
-        raffle_start: `🎁 РОЗЫГРЫШ НА БАРАХОЛКЕ (${cur.city})!
-
-Разыгрываем: ${rafflePrize}
-
-Чтобы участвовать, напишите в чат слово УЧАСТВУЮ!`,
-        raffle_stop: `🎉 ПОБЕДИТЕЛЬ РОЗЫГРЫША!
-
-Приз: ${rafflePrize}
-🏆 Победитель: Елена!
-Поздравляем!`,
-        poll: `📊 ОПРОС ДНЯ (${cur.city}):
-
-Что бесит на барахолке больше всего?
-1️⃣ Когда пишут «цена в личку»
-2️⃣ Когда просят скидку 80% и доставку бесплатно
-3️⃣ Когда продают «почти новое», а оно старше меня`,
-        digest: `🌙 ИТОГИ ДНЯ (${cur.city})
-
-🔥 Лот дня: гараж с сюрпризом внутри.
-💬 Главный спор: сколько реально стоит б/у стиралка.
-🏅 Номинация «Железные нервы» достаётся продавцу дивана!`
+    async function saveCurrentChat() {
+      if (!currentChatId) return toast("Сначала выберите чат", true);
+      const config = {
+        city: document.getElementById("cfgCity").value.trim(),
+        persona: document.getElementById("cfgPersona").value,
+        replyChance: Number(document.getElementById("cfgChance").value),
+        smartSilence: document.getElementById("cfgSilence").checked,
+        dailyPoll: document.getElementById("cfgPoll").checked,
+        dailyDigest: document.getElementById("cfgDigest").checked,
+        repairPromo: document.getElementById("cfgRepair").checked,
+        promoText: document.getElementById("cfgPromoText").value.trim()
       };
 
-      preview.innerHTML = `<span class="preview-tag">Предпросмотр (${cur.city})</span>` + (demoTexts[action] || "");
+      if (isDemo) {
+        chats[currentChatId] = { ...chats[currentChatId], ...config };
+        renderChats();
+        return toast("Сохранено (Демо)");
+      }
 
-      if (!state.isLive) {
-        showToast("Демо: так пост выйдет в чат");
+      const res = await api("/api/save-chat", "POST", { chatId: currentChatId, config });
+      if (res.ok) {
+        chats = res.chats;
+        renderChats();
+        toast("Настройки сохранены в облаке!");
+      } else {
+        toast(res.error || "Ошибка сохранения", true);
+      }
+    }
+
+    async function addNewChat() {
+      const chatId = document.getElementById("addChatId").value.trim();
+      const city = document.getElementById("addChatCity").value.trim() || "Новый город";
+      if (!chatId) return toast("Введите ID чата", true);
+
+      if (isDemo) {
+        chats[chatId] = { city, persona: "perekup", replyChance: 15, smartSilence: true, dailyPoll: true, dailyDigest: true, repairPromo: true, promoText: "" };
+        currentChatId = chatId;
+        renderChats();
+        return toast("Добавлено (Демо)");
+      }
+
+      const res = await api("/api/save-chat", "POST", { chatId, config: { city } });
+      if (res.ok) {
+        chats = res.chats;
+        currentChatId = chatId;
+        document.getElementById("addChatId").value = "";
+        document.getElementById("addChatCity").value = "";
+        renderChats();
+        toast("Площадка добавлена!");
+      } else {
+        toast(res.error || "Ошибка добавления", true);
+      }
+    }
+
+    async function deleteChat(id) {
+      if (!confirm("Удалить этот чат из пульта?")) return;
+      if (isDemo) {
+        delete chats[id];
+        currentChatId = "";
+        renderChats();
         return;
       }
-
-      try {
-        const res = await fetch(state.workerUrl.replace(/\/$/, "") + "/api/action", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Admin-Pin": state.adminPin },
-          body: JSON.stringify({
-            chatId: cur.chatId,
-            action,
-            payload: { prize: action.startsWith("game") ? gamePrize : rafflePrize }
-          })
-        });
-        const data = await res.json();
-        if (data.ok) showToast("Отправлено в реальный чат!");
-        else showToast(data.error || "Ошибка сервера", true);
-      } catch (e) {
-        showToast("Нет связи с сервером", true);
+      const res = await api("/api/delete-chat", "POST", { chatId: id });
+      if (res.ok) {
+        chats = res.chats;
+        currentChatId = "";
+        renderChats();
+        toast("Площадка удалена");
       }
     }
 
-    async function syncToServer() {
-      saveCurrentCityLocal();
-      if (!state.isLive) {
-        showToast("Сохранено в памяти телефона (Демо)");
-        return;
+    async function sendAction(action) {
+      if (!currentChatId) return toast("Сначала выберите чат сверху", true);
+      const prize = document.getElementById("prizeField").value.trim();
+
+      if (isDemo) {
+        return toast("В демо-режиме отправка не идёт в чат. Подключите сервер!");
       }
-      const cur = state.cities[state.activeKey];
-      try {
-        const res = await fetch(state.workerUrl.replace(/\/$/, "") + "/api/save-chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Admin-Pin": state.adminPin },
-          body: JSON.stringify({ chatId: cur.chatId, config: cur })
-        });
-        const data = await res.json();
-        if (data.ok) showToast("Синхронизировано с Cloudflare!");
-      } catch (e) {
-        showToast("Ошибка синхронизации", true);
+
+      toast("Отправка команды...");
+      const res = await api("/api/action", "POST", { chatId: currentChatId, action, payload: { prize } });
+      if (res.ok) {
+        toast("✅ Отправлено в реальный чат!");
+      } else {
+        toast("❌ " + (res.error || "Ошибка отправки"), true);
       }
-    }
-
-    async function connectRealServer() {
-      const url = document.getElementById("workerUrlInput").value.trim();
-      const pin = document.getElementById("adminPinInput").value.trim();
-      if (!url || !pin) return showToast("Введите URL и ПИН-код", true);
-
-      localStorage.setItem("pult_worker_url", url);
-      localStorage.setItem("pult_admin_pin", pin);
-      state.workerUrl = url;
-      state.adminPin = pin;
-      state.isLive = true;
-
-      const badge = document.getElementById("connBadge");
-      badge.innerText = "Сервер подключен";
-      badge.className = "status-pill online";
-      showToast("Режим сервера активирован");
-    }
-
-    function enableDemoMode() {
-      state.isLive = false;
-      const badge = document.getElementById("connBadge");
-      badge.innerText = "Демо-режим";
-      badge.className = "status-pill demo";
-      showToast("Включён демо-режим");
     }
   </script>
 </body>
