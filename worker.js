@@ -278,7 +278,8 @@ async function handleIncomingLogic(chatId, userId, userName, text, isReplyToBot,
   const chance = (cfg.replyChance ?? 15) / 100;
   if (!isDirect && !isRepair && !isAds && Math.random() > chance) return;
 
-  const contextText = history.slice(-12).map(m => `${m.user}: ${m.text}`).join("\n");
+  const NL = String.fromCharCode(10);
+  const contextText = history.slice(-12).map(m => `${m.user}: ${m.text}`).join(NL);
   let extraInstruction = "Поддержи разговор или с юмором прокомментируй объявление.";
 
   if (isRepair) {
@@ -292,7 +293,7 @@ async function handleIncomingLogic(chatId, userId, userName, text, isReplyToBot,
     : "";
 
   const sysPrompt = `${PERSONAS[cfg.persona] || PERSONAS.perekup} Город: ${cfg.city}. ${silenceRule} ${extraInstruction}`;
-  const aiRes = await askGroq(sysPrompt, `Переписка:\n${contextText}\n\nОтвет:`, env);
+  const aiRes = await askGroq(sysPrompt, "Переписка:" + NL + contextText + NL + NL + "Ответ:", env);
 
   if (aiRes.ok && aiRes.text && !aiRes.text.includes("SILENCE")) {
     await sendMessage(chatId, aiRes.text.trim(), env, msgId);
@@ -326,7 +327,8 @@ async function startPriceGame(chatId, cfg, prize, env) {
   const game = { active: true, item: data.item, targetPrice: Number(data.price), prize, guesses: {} };
   await env.BOT_KV.put(`game_${chatId}`, JSON.stringify(game));
 
-  const text = `🎯 **МИНИ-ИГРА «УГАДАЙ ЦЕНУ»!**\n\nЛот: ${data.item}\n\n🎁 **Приз победителю:** ${prize}\n\nПишите вашу цену в рублях одним числом прямо в чат (например: \`1500\`)! Кто окажется ближе всех — забирает приз!`;
+  const NL = String.fromCharCode(10);
+  const text = `🎯 **МИНИ-ИГРА «УГАДАЙ ЦЕНУ»!**${NL}${NL}Лот: ${data.item}${NL}${NL}🎁 **Приз победителю:** ${prize}${NL}${NL}Пишите вашу цену в рублях одним числом прямо в чат (например: \`1500\`)! Кто окажется ближе всех — забирает приз!`;
   const sent = await sendMessage(chatId, text, env);
   return sent.ok ? { ok: true, note } : sent;
 }
@@ -364,14 +366,16 @@ async function stopPriceGame(chatId, env) {
     }
   }
 
-  const text = `🏆 **ИТОГИ ИГРЫ «УГАДАЙ ЦЕНУ»!**\n\nРеальная цена лота: **${game.targetPrice} ₽**\nВсего ставок: ${players.length}\n\n🥇 Победитель: **${winner.name}** (ставка: **${winner.amount} ₽**, разница всего ${minDiff} ₽)!\n🎁 Приз: **${game.prize}**\n\nПоздравляем! Напишите админу за призом.`;
+  const NL = String.fromCharCode(10);
+  const text = `🏆 **ИТОГИ ИГРЫ «УГАДАЙ ЦЕНУ»!**${NL}${NL}Реальная цена лота: **${game.targetPrice} ₽**${NL}Всего ставок: ${players.length}${NL}${NL}🥇 Победитель: **${winner.name}** (ставка: **${winner.amount} ₽**, разница всего ${minDiff} ₽)!${NL}🎁 Приз: **${game.prize}**${NL}${NL}Поздравляем! Напишите админу за призом.`;
   return await sendMessage(chatId, text, env);
 }
 
 async function startRaffle(chatId, prize, env) {
   const raffle = { active: true, prize, users: {} };
   await env.BOT_KV.put(`raffle_${chatId}`, JSON.stringify(raffle));
-  return await sendMessage(chatId, `🎁 **РОЗЫГРЫШ НА БАРАХОЛКЕ!**\n\nПриз: **${prize}**\n\nЧтобы участвовать, напишите в чат слово **УЧАСТВУЮ**!`, env);
+  const NL = String.fromCharCode(10);
+  return await sendMessage(chatId, `🎁 **РОЗЫГРЫШ НА БАРАХОЛКЕ!**${NL}${NL}Приз: **${prize}**${NL}${NL}Чтобы участвовать, напишите в чат слово **УЧАСТВУЮ**!`, env);
 }
 
 async function joinRaffle(chatId, userId, userName, env) {
@@ -395,7 +399,8 @@ async function pickRaffleWinner(chatId, env) {
     return await sendMessage(chatId, "😢 В розыгрыше никто не успел поучаствовать.", env);
   }
   const winner = entries[Math.floor(Math.random() * entries.length)];
-  return await sendMessage(chatId, `🎉 **ПОБЕДИТЕЛЬ РОЗЫГРЫША!**\n\nУчастников: ${entries.length}\nПриз: **${raffle.prize}**\n🏆 Победитель: **${winner}**!\n\nПоздравляем!`, env);
+  const NL = String.fromCharCode(10);
+  return await sendMessage(chatId, `🎉 **ПОБЕДИТЕЛЬ РОЗЫГРЫША!**${NL}${NL}Участников: ${entries.length}${NL}Приз: **${raffle.prize}**${NL}🏆 Победитель: **${winner}**!${NL}${NL}Поздравляем!`, env);
 }
 
 async function sendPollToChat(chatId, cfg, env) {
@@ -431,8 +436,9 @@ async function sendPollToChat(chatId, cfg, env) {
     if (!data.ok) return { ok: false, error: "Telegram: " + data.description };
     return { ok: true };
   } else if (chatId.startsWith("max_")) {
-    const list = poll.options.map((o, i) => `${i + 1}️⃣ ${o}`).join("\n");
-    return await sendMessage(chatId, `📊 **ОПРОС ДНЯ**\n\n${poll.question}\n\n${list}\n\nПишите цифру в чат! 👇`, env);
+    const NL = String.fromCharCode(10);
+    const list = poll.options.map((o, i) => `${i + 1}️⃣ ${o}`).join(NL);
+    return await sendMessage(chatId, `📊 **ОПРОС ДНЯ**${NL}${NL}${poll.question}${NL}${NL}${list}${NL}${NL}Пишите цифру в чат! 👇`, env);
   }
 }
 
@@ -443,14 +449,15 @@ async function sendDigestToChat(chatId, cfg, env) {
   const history = JSON.parse(hRaw).filter(m => m.time > dayAgo);
   if (history.length < 3) return { ok: false, error: "Слишком мало сообщений за сегодня (нужно минимум 3)" };
 
-  const log = history.map(m => `${m.user}: ${m.text}`).join("\n");
+  const NL = String.fromCharCode(10);
+  const log = history.map(m => `${m.user}: ${m.text}`).join(NL);
   const aiRes = await askGroq(
     `Ты ведущий барахолки г. ${cfg.city}. Сделай смешные итоги дня по переписке: 2-3 ярких лота + шуточная номинация дня. До 700 символов.`,
     log,
     env
   );
   if (!aiRes.ok || !aiRes.text) return { ok: false, error: aiRes.error || "Нейросеть не смогла составить итоги" };
-  return await sendMessage(chatId, `🌙 **ИТОГИ ДНЯ (${cfg.city})**\n\n${aiRes.text}`, env);
+  return await sendMessage(chatId, `🌙 **ИТОГИ ДНЯ (${cfg.city})**${NL}${NL}${aiRes.text}`, env);
 }
 
 async function runScheduledPolls(env) {
