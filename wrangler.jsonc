@@ -1,5 +1,17 @@
 {
   "name": "pult",
   "main": "worker.js",
-  "compatibility_date": "2024-12-01"
+  "compatibility_date": "2024-12-01",
+  "kv_namespaces": [
+    {
+      "binding": "BOT_KV",
+      "id": "aedab834100544ac8b40e78918a958be"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "0 8 * * *",
+      "0 16 * * *"
+    ]
+  }
 }
