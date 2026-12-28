@@ -15,18 +15,18 @@ const PERSONAS = {
   humorist: "Ты — стендапер-ведущий барахолки, подмечаешь абсурд в объявлениях и превращаешь чат в шоу. Пиши ярко и коротко (1-3 предложения)."
 };
 
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, X-Admin-Pin"
+};
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
     if (request.method === "OPTIONS") {
-      return new Response(null, {
-        headers: {
-          "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-          "Access-Control-Allow-Headers": "Content-Type, X-Admin-Pin"
-        }
-      });
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
 
     if (url.pathname.startsWith("/api/")) {
@@ -44,7 +44,7 @@ export default {
       return new Response("OK", { status: 200 });
     }
 
-    return new Response("Бот барахолки онлайн", { status: 200 });
+    return new Response("Бот барахолки онлайн", { status: 200, headers: CORS_HEADERS });
   },
 
   async scheduled(event, env, ctx) {
@@ -58,15 +58,16 @@ export default {
 };
 
 async function handleAdminApi(url, request, env) {
-  const headers = {
-    "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "*"
-  };
+  const headers = { ...CORS_HEADERS, "Content-Type": "application/json" };
+
+  if (!env.BOT_KV) {
+    return new Response(JSON.stringify({ ok: false, error: "В Cloudflare не привязана база BOT_KV (Settings -> Bindings)" }), { status: 500, headers });
+  }
 
   const pin = request.headers.get("X-Admin-Pin");
   const validPin = env.ADMIN_PIN || "2406";
   if (pin !== validPin) {
-    return new Response(JSON.stringify({ ok: false, error: "Неверный ПИН-код" }), { status: 401, headers });
+    return new Response(JSON.stringify({ ok: false, error: "Неверный ПИН-код (нужен " + validPin + ")" }), { status: 401, headers });
   }
 
   if (url.pathname === "/api/state" && request.method === "GET") {
@@ -120,7 +121,7 @@ async function handleAdminApi(url, request, env) {
     }
   }
 
-  return new Response(JSON.stringify({ ok: false, error: "Not found" }), { status: 404, headers });
+  return new Response(JSON.stringify({ ok: false, error: "Маршрут не найден" }), { status: 404, headers });
 }
 
 async function handleTelegram(update, env) {
@@ -222,7 +223,7 @@ async function startPriceGame(chatId, cfg, prize, env) {
 {"item": "Описание лота (2-3 предложения с юмором)", "price": 1500}`;
 
   const raw = await askGroq("Ты ведущий викторины на барахолке.", prompt, env);
-  if (!raw) return { ok: false, error: "Нейросеть Groq не ответила (проверьте GROQ_API_KEY)" };
+  if (!raw) return { ok: false, error: "Нейросеть Groq не ответила (проверьте GROQ_API_KEY в Cloudflare)" };
 
   try {
     const match = raw.match(/\{[\s\S]*\}/);
@@ -233,7 +234,7 @@ async function startPriceGame(chatId, cfg, prize, env) {
     const text = `🎯 **МИНИ-ИГРА «УГАДАЙ ЦЕНУ»!**\n\nЛот: ${data.item}\n\n🎁 **Приз победителю:** ${prize}\n\nПишите вашу цену в рублях одним числом прямо в чат (например: \`1500\`)! Кто окажется ближе всех — забирает приз!`;
     return await sendMessage(chatId, text, env);
   } catch (e) {
-    return { ok: false, error: "Ошибка разбора ответа нейросети: " + e.message };
+    return { ok: false, error: "Ошибка разбора ответа ИИ: " + e.message };
   }
 }
 
@@ -308,7 +309,7 @@ async function sendPollToChat(chatId, cfg, env) {
   const prompt = `Придумай смешной и жизненный опрос для городской барахолки (${cfg.city}) про торг, продавцов или находки с балкона.
 Верни строго JSON без markdown: {"question": "Вопрос?", "options": ["Вариант 1", "Вариант 2", "Вариант 3"]}`;
   const raw = await askGroq("Ты генератор опросов.", prompt, env);
-  if (!raw) return { ok: false, error: "Нейросеть Groq не ответила" };
+  if (!raw) return { ok: false, error: "Нейросеть Groq не ответила (проверьте GROQ_API_KEY)" };
 
   try {
     const match = raw.match(/\{[\s\S]*\}/);
@@ -405,6 +406,7 @@ async function askGroq(sys, user, env) {
 
 async function sendMessage(chatId, text, env, replyToId = null) {
   if (chatId.startsWith("tg_")) {
+    if (!env.TG_TOKEN) return { ok: false, error: "В Cloudflare не задан TG_TOKEN" };
     const res = await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -419,6 +421,7 @@ async function sendMessage(chatId, text, env, replyToId = null) {
     if (!data.ok) return { ok: false, error: "Telegram: " + data.description };
     return { ok: true };
   } else if (chatId.startsWith("max_")) {
+    if (!env.MAX_TOKEN) return { ok: false, error: "В Cloudflare не задан MAX_TOKEN" };
     const res = await fetch(`https://platform-api2.max.ru/messages?chat_id=${chatId.replace("max_", "")}`, {
       method: "POST",
       headers: {
