@@ -10,8 +10,9 @@ const DEFAULT_SETTINGS = {
 };
 
 const FALLBACK_KEYS = {
-  GROQ_API_KEY: ["gsk_WnnOXDINIhRjwA35BUxV", "WGdyb3FYSM0GC2LpEHNcZ8kyFGut6Rhv"].join(""),
+  GROQ_API_KEY: "",
   TG_TOKEN: ["9193493017:", "AAGwUjJZK_CUMb5pE_M9z7aNttbu-73JQO8"].join(""),
+  MAX_TOKEN: "",
   ADMIN_PIN: "2406"
 };
 
@@ -25,12 +26,17 @@ const BACKUP_GAMES = [
 
 const BACKUP_POLLS = [
   { question: "Что бесит на барахолке больше всего?", options: ["Когда пишут «цена в личку»", "Когда торгуются на 80% ниже цены", "Когда пишут «заберу сегодня» и пропадают"] },
-  { question: "Что чаще всего пылится у вас на балконе или в гараже?", options: ["Запчасти от прошлой машины", "Советская техника и банки", "Велосипед / коляска «на вся всякий случай»"] },
+  { question: "Что чаще всего пылится у вас на балконе или в гараже?", options: ["Запчасти от прошлой машины", "Советская техника и банки", "Велосипед / коляска «на всякий случай»"] },
   { question: "Как вы обычно поступаете со сломанной бытовой техникой?", options: ["Вызываю частного мастера и чиню", "Продаю на запчасти за символические деньги", "Стоит в углу как памятник"] }
 ];
 
-function getKey(env, name) {
-  return (env && env[name]) ? env[name] : FALLBACK_KEYS[name];
+async function getSecret(env, name) {
+  if (env && env.BOT_KV) {
+    const kvVal = await env.BOT_KV.get(`secret_${name}`);
+    if (kvVal && kvVal.trim()) return kvVal.trim();
+  }
+  if (env && env[name]) return env[name];
+  return FALLBACK_KEYS[name] || "";
 }
 
 const PERSONAS = {
@@ -89,14 +95,46 @@ async function handleAdminApi(url, request, env) {
   }
 
   const pin = request.headers.get("X-Admin-Pin");
-  const validPin = getKey(env, "ADMIN_PIN");
+  const validPin = await getSecret(env, "ADMIN_PIN");
   if (pin !== validPin) {
     return new Response(JSON.stringify({ ok: false, error: "Неверный ПИН-код" }), { status: 401, headers });
   }
 
   if (url.pathname === "/api/state" && request.method === "GET") {
     const chats = await getChatsMap(env);
-    return new Response(JSON.stringify({ ok: true, chats }), { headers });
+    const groqKey = await getSecret(env, "GROQ_API_KEY");
+    const maxToken = await getSecret(env, "MAX_TOKEN");
+    return new Response(JSON.stringify({
+      ok: true,
+      chats,
+      secrets: {
+        hasGroq: Boolean(groqKey),
+        groqMask: groqKey ? (groqKey.slice(0, 7) + "..." + groqKey.slice(-4)) : "",
+        hasMax: Boolean(maxToken),
+        maxMask: maxToken ? (maxToken.slice(0, 6) + "..." + maxToken.slice(-4)) : ""
+      }
+    }), { headers });
+  }
+
+  if (url.pathname === "/api/save-secrets" && request.method === "POST") {
+    const { groqKey, maxToken } = await request.json();
+    if (typeof groqKey === "string" && groqKey.trim()) {
+      await env.BOT_KV.put("secret_GROQ_API_KEY", groqKey.trim());
+    }
+    if (typeof maxToken === "string" && maxToken.trim()) {
+      await env.BOT_KV.put("secret_MAX_TOKEN", maxToken.trim());
+    }
+    const curGroq = await getSecret(env, "GROQ_API_KEY");
+    const curMax = await getSecret(env, "MAX_TOKEN");
+    return new Response(JSON.stringify({
+      ok: true,
+      secrets: {
+        hasGroq: Boolean(curGroq),
+        groqMask: curGroq ? (curGroq.slice(0, 7) + "..." + curGroq.slice(-4)) : "",
+        hasMax: Boolean(curMax),
+        maxMask: curMax ? (curMax.slice(0, 6) + "..." + curMax.slice(-4)) : ""
+      }
+    }), { headers });
   }
 
   if (url.pathname === "/api/save-chat" && request.method === "POST") {
@@ -152,7 +190,6 @@ async function handleTelegram(update, env) {
   const msg = update.message;
   if (!msg) return;
 
-  // Автоудаление системных уведомлений (вход, выход, закреп, смена фото/названия)
   const isServiceMsg = Boolean(
     msg.new_chat_members ||
     msg.left_chat_member ||
@@ -163,7 +200,7 @@ async function handleTelegram(update, env) {
   );
 
   if (isServiceMsg) {
-    const tgToken = getKey(env, "TG_TOKEN");
+    const tgToken = await getSecret(env, "TG_TOKEN");
     await fetch(`https://api.telegram.org/bot${tgToken}/deleteMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -241,7 +278,8 @@ async function handleIncomingLogic(chatId, userId, userName, text, isReplyToBot,
   const chance = (cfg.replyChance ?? 15) / 100;
   if (!isDirect && !isRepair && !isAds && Math.random() > chance) return;
 
-  const contextText = history.slice(-12).map(m => `${m.user}: ${m.text}`).join("\n");
+  const contextText = history.slice(-12).map(m => `${m.user}: ${m.text}`).join("
+");
   let extraInstruction = "Поддержи разговор или с юмором прокомментируй объявление.";
 
   if (isRepair) {
@@ -255,7 +293,10 @@ async function handleIncomingLogic(chatId, userId, userName, text, isReplyToBot,
     : "";
 
   const sysPrompt = `${PERSONAS[cfg.persona] || PERSONAS.perekup} Город: ${cfg.city}. ${silenceRule} ${extraInstruction}`;
-  const aiRes = await askGroq(sysPrompt, `Переписка:\n${contextText}\n\nОтвет:`, env);
+  const aiRes = await askGroq(sysPrompt, `Переписка:
+${contextText}
+
+Ответ:`, env);
 
   if (aiRes.ok && aiRes.text && !aiRes.text.includes("SILENCE")) {
     await sendMessage(chatId, aiRes.text.trim(), env, msgId);
@@ -289,7 +330,13 @@ async function startPriceGame(chatId, cfg, prize, env) {
   const game = { active: true, item: data.item, targetPrice: Number(data.price), prize, guesses: {} };
   await env.BOT_KV.put(`game_${chatId}`, JSON.stringify(game));
 
-  const text = `🎯 **МИНИ-ИГРА «УГАДАЙ ЦЕНУ»!**\n\nЛот: ${data.item}\n\n🎁 **Приз победителю:** ${prize}\n\nПишите вашу цену в рублях одним числом прямо в чат (например: \`1500\`)! Кто окажется ближе всех — забирает приз!`;
+  const text = `🎯 **МИНИ-ИГРА «УГАДАЙ ЦЕНУ»!**
+
+Лот: ${data.item}
+
+🎁 **Приз победителю:** ${prize}
+
+Пишите вашу цену в рублях одним числом прямо в чат (например: \`1500\`)! Кто окажется ближе всех — забирает приз!`;
   const sent = await sendMessage(chatId, text, env);
   return sent.ok ? { ok: true, note } : sent;
 }
@@ -327,14 +374,26 @@ async function stopPriceGame(chatId, env) {
     }
   }
 
-  const text = `🏆 **ИТОГИ ИГРЫ «УГАДАЙ ЦЕНУ»!**\n\nРеальная цена лота: **${game.targetPrice} ₽**\nВсего ставок: ${players.length}\n\n🥇 Победитель: **${winner.name}** (ставка: **${winner.amount} ₽**, разница всего ${minDiff} ₽)!\n🎁 Приз: **${game.prize}**\n\nПоздравляем! Напишите админу за призом.`;
+  const text = `🏆 **ИТОГИ ИГРЫ «УГАДАЙ ЦЕНУ»!**
+
+Реальная цена лота: **${game.targetPrice} ₽**
+Всего ставок: ${players.length}
+
+🥇 Победитель: **${winner.name}** (ставка: **${winner.amount} ₽**, разница всего ${minDiff} ₽)!
+🎁 Приз: **${game.prize}**
+
+Поздравляем! Напишите админу за призом.`;
   return await sendMessage(chatId, text, env);
 }
 
 async function startRaffle(chatId, prize, env) {
   const raffle = { active: true, prize, users: {} };
   await env.BOT_KV.put(`raffle_${chatId}`, JSON.stringify(raffle));
-  return await sendMessage(chatId, `🎁 **РОЗЫГРЫШ НА БАРАХОЛКЕ!**\n\nПриз: **${prize}**\n\nЧтобы участвовать, напишите в чат слово **УЧАСТВУЮ**!`, env);
+  return await sendMessage(chatId, `🎁 **РОЗЫГРЫШ НА БАРАХОЛКЕ!**
+
+Приз: **${prize}**
+
+Чтобы участвовать, напишите в чат слово **УЧАСТВУЮ**!`, env);
 }
 
 async function joinRaffle(chatId, userId, userName, env) {
@@ -358,7 +417,13 @@ async function pickRaffleWinner(chatId, env) {
     return await sendMessage(chatId, "😢 В розыгрыше никто не успел поучаствовать.", env);
   }
   const winner = entries[Math.floor(Math.random() * entries.length)];
-  return await sendMessage(chatId, `🎉 **ПОБЕДИТЕЛЬ РОЗЫГРЫША!**\n\nУчастников: ${entries.length}\nПриз: **${raffle.prize}**\n🏆 Победитель: **${winner}**!\n\nПоздравляем!`, env);
+  return await sendMessage(chatId, `🎉 **ПОБЕДИТЕЛЬ РОЗЫГРЫША!**
+
+Участников: ${entries.length}
+Приз: **${raffle.prize}**
+🏆 Победитель: **${winner}**!
+
+Поздравляем!`, env);
 }
 
 async function sendPollToChat(chatId, cfg, env) {
@@ -378,7 +443,7 @@ async function sendPollToChat(chatId, cfg, env) {
     poll = BACKUP_POLLS[Math.floor(Math.random() * BACKUP_POLLS.length)];
   }
 
-  const tgToken = getKey(env, "TG_TOKEN");
+  const tgToken = await getSecret(env, "TG_TOKEN");
   if (chatId.startsWith("tg_")) {
     const res = await fetch(`https://api.telegram.org/bot${tgToken}/sendPoll`, {
       method: "POST",
@@ -394,8 +459,15 @@ async function sendPollToChat(chatId, cfg, env) {
     if (!data.ok) return { ok: false, error: "Telegram: " + data.description };
     return { ok: true };
   } else if (chatId.startsWith("max_")) {
-    const list = poll.options.map((o, i) => `${i + 1}️⃣ ${o}`).join("\n");
-    return await sendMessage(chatId, `📊 **ОПРОС ДНЯ**\n\n${poll.question}\n\n${list}\n\nПишите цифру в чат! 👇`, env);
+    const list = poll.options.map((o, i) => `${i + 1}️⃣ ${o}`).join("
+");
+    return await sendMessage(chatId, `📊 **ОПРОС ДНЯ**
+
+${poll.question}
+
+${list}
+
+Пишите цифру в чат! 👇`, env);
   }
 }
 
@@ -406,14 +478,17 @@ async function sendDigestToChat(chatId, cfg, env) {
   const history = JSON.parse(hRaw).filter(m => m.time > dayAgo);
   if (history.length < 3) return { ok: false, error: "Слишком мало сообщений за сегодня (нужно минимум 3)" };
 
-  const log = history.map(m => `${m.user}: ${m.text}`).join("\n");
+  const log = history.map(m => `${m.user}: ${m.text}`).join("
+");
   const aiRes = await askGroq(
     `Ты ведущий барахолки г. ${cfg.city}. Сделай смешные итоги дня по переписке: 2-3 ярких лота + шуточная номинация дня. До 700 символов.`,
     log,
     env
   );
   if (!aiRes.ok || !aiRes.text) return { ok: false, error: aiRes.error || "Нейросеть не смогла составить итоги" };
-  return await sendMessage(chatId, `🌙 **ИТОГИ ДНЯ (${cfg.city})**\n\n${aiRes.text}`, env);
+  return await sendMessage(chatId, `🌙 **ИТОГИ ДНЯ (${cfg.city})**
+
+${aiRes.text}`, env);
 }
 
 async function runScheduledPolls(env) {
@@ -445,7 +520,8 @@ async function ensureChatRegistered(chatId, title, env) {
 
 async function askGroq(sys, user, env) {
   try {
-    const apiKey = getKey(env, "GROQ_API_KEY");
+    const apiKey = await getSecret(env, "GROQ_API_KEY");
+    if (!apiKey) return { ok: false, error: "Не задан ключ Groq в пульте" };
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -475,7 +551,7 @@ async function askGroq(sys, user, env) {
 
 async function sendMessage(chatId, text, env, replyToId = null) {
   if (chatId.startsWith("tg_")) {
-    const tgToken = getKey(env, "TG_TOKEN");
+    const tgToken = await getSecret(env, "TG_TOKEN");
     const res = await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -490,11 +566,12 @@ async function sendMessage(chatId, text, env, replyToId = null) {
     if (!data.ok) return { ok: false, error: "Telegram: " + data.description };
     return { ok: true };
   } else if (chatId.startsWith("max_")) {
-    if (!env.MAX_TOKEN) return { ok: false, error: "В Cloudflare не задан MAX_TOKEN" };
+    const maxToken = await getSecret(env, "MAX_TOKEN");
+    if (!maxToken) return { ok: false, error: "Не задан MAX_TOKEN в пульте" };
     const res = await fetch(`https://platform-api2.max.ru/messages?chat_id=${chatId.replace("max_", "")}`, {
       method: "POST",
       headers: {
-        "Authorization": env.MAX_TOKEN,
+        "Authorization": maxToken,
         "Content-Type": "application/json"
       },
       body: JSON.stringify({ text })
