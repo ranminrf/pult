@@ -6,7 +6,7 @@ const DEFAULT_SETTINGS = {
   dailyDigest: true,
   dailyPoll: true,
   repairPromo: true,
-  promoText: "частный мастер Роман (живу в Нижнем Уфалее, выезжаю на дом по Нижнему и Верхнему Уфалею): ремонт стиральных машин, электроплит и духовок, запчасти в наличии, личная гарантия. Тел: +7 (982) 304-44-20 (WhatsApp / MAX)"
+  promoText: "частный мастер Роман (живу здесь, в Нижнем Уфалее — выезжаю быстро, без переплат за дорогу): профессиональный ремонт стиральных машин на дому (замена подшипников, помп, ТЭНов, ремонт модулей), а также посудомоечных машин, электроплит и духовок. Запчасти в наличии, диагностика, личная гарантия. Тел: +7 (982) 304-44-20 (звонки, MAX, WhatsApp)"
 };
 
 const PERSONAS = {
@@ -19,7 +19,6 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // Разрешаем запросы с пульта (CORS)
     if (request.method === "OPTIONS") {
       return new Response(null, {
         headers: {
@@ -30,12 +29,10 @@ export default {
       });
     }
 
-    // 1. API для мобильного пульта управления
     if (url.pathname.startsWith("/api/")) {
       return handleAdminApi(url, request, env);
     }
 
-    // 2. Вебхуки мессенджеров
     if (request.method === "POST") {
       try {
         const body = await request.json();
@@ -50,7 +47,6 @@ export default {
     return new Response("Бот барахолки онлайн", { status: 200 });
   },
 
-  // Запуск по расписанию (Cron): 08:00 UTC (13:00 Урал) - опросы, 16:00 UTC (21:00 Урал) - итоги
   async scheduled(event, env, ctx) {
     const hourUTC = new Date(event.scheduledTime).getUTCHours();
     if (hourUTC === 8) {
@@ -61,27 +57,23 @@ export default {
   }
 };
 
-// ================= API МОБИЛЬНОГО ПУЛЬТА =================
 async function handleAdminApi(url, request, env) {
   const headers = {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*"
   };
 
-  // Проверка ПИН-кода администратора
   const pin = request.headers.get("X-Admin-Pin");
-  const validPin = env.ADMIN_PIN || "1234";
+  const validPin = env.ADMIN_PIN || "2406";
   if (pin !== validPin) {
     return new Response(JSON.stringify({ ok: false, error: "Неверный ПИН-код" }), { status: 401, headers });
   }
 
-  // Получить список всех чатов и их настройки
   if (url.pathname === "/api/state" && request.method === "GET") {
     const chats = await getChatsMap(env);
     return new Response(JSON.stringify({ ok: true, chats }), { headers });
   }
 
-  // Сохранить или добавить новый чат/город
   if (url.pathname === "/api/save-chat" && request.method === "POST") {
     const { chatId, config } = await request.json();
     const chats = await getChatsMap(env);
@@ -90,7 +82,6 @@ async function handleAdminApi(url, request, env) {
     return new Response(JSON.stringify({ ok: true, chats }), { headers });
   }
 
-  // Удалить чат из списка
   if (url.pathname === "/api/delete-chat" && request.method === "POST") {
     const { chatId } = await request.json();
     const chats = await getChatsMap(env);
@@ -99,33 +90,39 @@ async function handleAdminApi(url, request, env) {
     return new Response(JSON.stringify({ ok: true, chats }), { headers });
   }
 
-  // Ручной запуск действий из пульта (Опрос, Мини-игра, Розыгрыш, Итоги)
   if (url.pathname === "/api/action" && request.method === "POST") {
     const { chatId, action, payload } = await request.json();
     const chats = await getChatsMap(env);
     const cfg = chats[chatId] || DEFAULT_SETTINGS;
 
-    if (action === "poll") {
-      await sendPollToChat(chatId, cfg, env);
-    } else if (action === "game_start") {
-      await startPriceGame(chatId, cfg, payload?.prize || "Почетный титул", env);
-    } else if (action === "game_stop") {
-      await stopPriceGame(chatId, env);
-    } else if (action === "raffle_start") {
-      await startRaffle(chatId, payload?.prize || "Сюрприз от барахолки", env);
-    } else if (action === "raffle_stop") {
-      await pickRaffleWinner(chatId, env);
-    } else if (action === "digest") {
-      await sendDigestToChat(chatId, cfg, env);
-    }
+    try {
+      let result = null;
+      if (action === "poll") {
+        result = await sendPollToChat(chatId, cfg, env);
+      } else if (action === "game_start") {
+        result = await startPriceGame(chatId, cfg, payload?.prize || "Почетный титул", env);
+      } else if (action === "game_stop") {
+        result = await stopPriceGame(chatId, env);
+      } else if (action === "raffle_start") {
+        result = await startRaffle(chatId, payload?.prize || "Сюрприз от барахолки", env);
+      } else if (action === "raffle_stop") {
+        result = await pickRaffleWinner(chatId, env);
+      } else if (action === "digest") {
+        result = await sendDigestToChat(chatId, cfg, env);
+      }
 
-    return new Response(JSON.stringify({ ok: true }), { headers });
+      if (result && result.ok === false) {
+        return new Response(JSON.stringify({ ok: false, error: result.error }), { headers });
+      }
+      return new Response(JSON.stringify({ ok: true }), { headers });
+    } catch (err) {
+      return new Response(JSON.stringify({ ok: false, error: err.message }), { headers });
+    }
   }
 
   return new Response(JSON.stringify({ ok: false, error: "Not found" }), { status: 404, headers });
 }
 
-// ================= ОБРАБОТЧИКИ TELEGRAM И MAX =================
 async function handleTelegram(update, env) {
   const msg = update.message;
   if (!msg || !msg.text || msg.from?.is_bot) return;
@@ -170,7 +167,6 @@ async function handleIncomingLogic(chatId, userId, userName, text, isReplyToBot,
   const chats = await getChatsMap(env);
   const cfg = chats[chatId] || DEFAULT_SETTINGS;
 
-  // 1. Проверка участия в розыгрыше
   if (/^участвую!?$/i.test(text)) {
     const joined = await joinRaffle(chatId, userId, userName, env);
     if (joined) {
@@ -179,23 +175,20 @@ async function handleIncomingLogic(chatId, userId, userName, text, isReplyToBot,
     }
   }
 
-  // 2. Проверка ставки в мини-игре «Угадай цену» (если игра идет и пользователь написал число)
   const numMatch = text.replace(/\s+/g, "").match(/^(\d{2,7})(?:₽|р|руб)?$/i);
   if (numMatch) {
     const guessAccepted = await recordPriceGuess(chatId, userId, userName, parseInt(numMatch[1], 10), env);
     if (guessAccepted) return;
   }
 
-  // 3. Сохраняем сообщение в историю для контекста и дайджеста
   const hRaw = await env.BOT_KV.get(`hist_${chatId}`);
   let history = hRaw ? JSON.parse(hRaw) : [];
   history.push({ user: userName, text, time: Date.now() });
   if (history.length > 40) history = history.slice(-40);
   await env.BOT_KV.put(`hist_${chatId}`, JSON.stringify(history));
 
-  // 4. Решаем, нужно ли отвечать
   const isDirect = isReplyToBot || /бот|вася|старожил|базар/i.test(text);
-  const isRepair = cfg.repairPromo && /(стиралк|плит[ауы]|духовк|холодильник|микроволновк|не греет|не сливает|сломал[аои]сь|ремонт техник|мастер по ремонт|на запчасти)/i.test(text);
+  const isRepair = cfg.repairPromo && /(стиралк|посудомойк|плит[ауы]|духовк|холодильник|микроволновк|не греет|не сливает|сломал[аои]сь|ремонт техник|мастер по ремонт|на запчасти)/i.test(text);
   const isAds = /(сколько стоит реклама|купить рекламу|закрепить пост|прайс|разместить рекламу)/i.test(text);
 
   const chance = (cfg.replyChance ?? 15) / 100;
@@ -222,7 +215,6 @@ async function handleIncomingLogic(chatId, userId, userName, text, isReplyToBot,
   }
 }
 
-// ================= МИНИ-ИГРА «УГАДАЙ ЦЕНУ» =================
 async function startPriceGame(chatId, cfg, prize, env) {
   const prompt = `Придумай один реальный или забавный товар для игры «Угадай цену» на барахолке города ${cfg.city} (например: советский пылесос «Ракета» в коробке, чугунная вафельница СССР, iPhone 11 с разбитым экраном, гиря 24 кг).
 Укажи его адекватную рыночную цену в рублях (целое число).
@@ -230,18 +222,18 @@ async function startPriceGame(chatId, cfg, prize, env) {
 {"item": "Описание лота (2-3 предложения с юмором)", "price": 1500}`;
 
   const raw = await askGroq("Ты ведущий викторины на барахолке.", prompt, env);
-  if (!raw) return;
+  if (!raw) return { ok: false, error: "Нейросеть Groq не ответила (проверьте GROQ_API_KEY)" };
 
   try {
-    const clean = raw.replace(/```json|```/g, "").trim();
-    const data = JSON.parse(clean);
+    const match = raw.match(/\{[\s\S]*\}/);
+    const data = JSON.parse(match ? match[0] : raw);
     const game = { active: true, item: data.item, targetPrice: Number(data.price), prize, guesses: {} };
     await env.BOT_KV.put(`game_${chatId}`, JSON.stringify(game));
 
     const text = `🎯 **МИНИ-ИГРА «УГАДАЙ ЦЕНУ»!**\n\nЛот: ${data.item}\n\n🎁 **Приз победителю:** ${prize}\n\nПишите вашу цену в рублях одним числом прямо в чат (например: \`1500\`)! Кто окажется ближе всех — забирает приз!`;
-    await sendMessage(chatId, text, env);
+    return await sendMessage(chatId, text, env);
   } catch (e) {
-    console.error(e);
+    return { ok: false, error: "Ошибка разбора ответа нейросети: " + e.message };
   }
 }
 
@@ -258,14 +250,13 @@ async function recordPriceGuess(chatId, userId, userName, amount, env) {
 
 async function stopPriceGame(chatId, env) {
   const raw = await env.BOT_KV.get(`game_${chatId}`);
-  if (!raw) return;
+  if (!raw) return { ok: false, error: "Нет активной игры в этом чате" };
   const game = JSON.parse(raw);
   await env.BOT_KV.delete(`game_${chatId}`);
 
   const players = Object.values(game.guesses);
   if (players.length === 0) {
-    await sendMessage(chatId, `🛑 Игра «Угадай цену» завершена! Никто не сделал ставку. Загаданная цена была: **${game.targetPrice} ₽**.`, env);
-    return;
+    return await sendMessage(chatId, `🛑 Игра «Угадай цену» завершена! Никто не сделал ставку. Загаданная цена была: **${game.targetPrice} ₽**.`, env);
   }
 
   let winner = players[0];
@@ -280,14 +271,13 @@ async function stopPriceGame(chatId, env) {
   }
 
   const text = `🏆 **ИТОГИ ИГРЫ «УГАДАЙ ЦЕНУ»!**\n\nРеальная цена лота: **${game.targetPrice} ₽**\nВсего ставок: ${players.length}\n\n🥇 Победитель: **${winner.name}** (ставка: **${winner.amount} ₽**, разница всего ${minDiff} ₽)!\n🎁 Приз: **${game.prize}**\n\nПоздравляем! Напишите админу за призом.`;
-  await sendMessage(chatId, text, env);
+  return await sendMessage(chatId, text, env);
 }
 
-// ================= РОЗЫГРЫШИ, ОПРОСЫ И ИТОГИ =================
 async function startRaffle(chatId, prize, env) {
   const raffle = { active: true, prize, users: {} };
   await env.BOT_KV.put(`raffle_${chatId}`, JSON.stringify(raffle));
-  await sendMessage(chatId, `🎁 **РОЗЫГРЫШ НА БАРАХОЛКЕ!**\n\nПриз: **${prize}**\n\nЧтобы участвовать, напишите в чат слово **УЧАСТВУЮ**!`, env);
+  return await sendMessage(chatId, `🎁 **РОЗЫГРЫШ НА БАРАХОЛКЕ!**\n\nПриз: **${prize}**\n\nЧтобы участвовать, напишите в чат слово **УЧАСТВУЮ**!`, env);
 }
 
 async function joinRaffle(chatId, userId, userName, env) {
@@ -302,29 +292,29 @@ async function joinRaffle(chatId, userId, userName, env) {
 
 async function pickRaffleWinner(chatId, env) {
   const raw = await env.BOT_KV.get(`raffle_${chatId}`);
-  if (!raw) return;
+  if (!raw) return { ok: false, error: "Нет активного розыгрыша" };
   const raffle = JSON.parse(raw);
   await env.BOT_KV.delete(`raffle_${chatId}`);
 
   const entries = Object.values(raffle.users);
   if (entries.length === 0) {
-    await sendMessage(chatId, "😢 В розыгрыше никто не успел поучаствовать.", env);
-    return;
+    return await sendMessage(chatId, "😢 В розыгрыше никто не успел поучаствовать.", env);
   }
   const winner = entries[Math.floor(Math.random() * entries.length)];
-  await sendMessage(chatId, `🎉 **ПОБЕДИТЕЛЬ РОЗЫГРЫША!**\n\nУчастников: ${entries.length}\nПриз: **${raffle.prize}**\n🏆 Победитель: **${winner}**!\n\nПоздравляем!`, env);
+  return await sendMessage(chatId, `🎉 **ПОБЕДИТЕЛЬ РОЗЫГРЫША!**\n\nУчастников: ${entries.length}\nПриз: **${raffle.prize}**\n🏆 Победитель: **${winner}**!\n\nПоздравляем!`, env);
 }
 
 async function sendPollToChat(chatId, cfg, env) {
   const prompt = `Придумай смешной и жизненный опрос для городской барахолки (${cfg.city}) про торг, продавцов или находки с балкона.
 Верни строго JSON без markdown: {"question": "Вопрос?", "options": ["Вариант 1", "Вариант 2", "Вариант 3"]}`;
   const raw = await askGroq("Ты генератор опросов.", prompt, env);
-  if (!raw) return;
+  if (!raw) return { ok: false, error: "Нейросеть Groq не ответила" };
 
   try {
-    const poll = JSON.parse(raw.replace(/```json|```/g, "").trim());
+    const match = raw.match(/\{[\s\S]*\}/);
+    const poll = JSON.parse(match ? match[0] : raw);
     if (chatId.startsWith("tg_")) {
-      await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendPoll`, {
+      const res = await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendPoll`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -334,21 +324,24 @@ async function sendPollToChat(chatId, cfg, env) {
           is_anonymous: false
         })
       });
+      const data = await res.json();
+      if (!data.ok) return { ok: false, error: "Telegram: " + data.description };
+      return { ok: true };
     } else if (chatId.startsWith("max_")) {
       const list = poll.options.map((o, i) => `${i + 1}️⃣ ${o}`).join("\n");
-      await sendMessage(chatId, `📊 **ОПРОС ДНЯ**\n\n${poll.question}\n\n${list}\n\nПишите цифру в чат! 👇`, env);
+      return await sendMessage(chatId, `📊 **ОПРОС ДНЯ**\n\n${poll.question}\n\n${list}\n\nПишите цифру в чат! 👇`, env);
     }
   } catch (e) {
-    console.error(e);
+    return { ok: false, error: "Ошибка опроса: " + e.message };
   }
 }
 
 async function sendDigestToChat(chatId, cfg, env) {
   const hRaw = await env.BOT_KV.get(`hist_${chatId}`);
-  if (!hRaw) return;
+  if (!hRaw) return { ok: false, error: "За сегодня ещё нет сообщений для итогов" };
   const dayAgo = Date.now() - 86400000;
   const history = JSON.parse(hRaw).filter(m => m.time > dayAgo);
-  if (history.length < 3) return;
+  if (history.length < 3) return { ok: false, error: "Слишком мало сообщений за сегодня (нужно минимум 3)" };
 
   const log = history.map(m => `${m.user}: ${m.text}`).join("\n");
   const summary = await askGroq(
@@ -356,9 +349,8 @@ async function sendDigestToChat(chatId, cfg, env) {
     log,
     env
   );
-  if (summary) {
-    await sendMessage(chatId, `🌙 **ИТОГИ ДНЯ (${cfg.city})**\n\n${summary}`, env);
-  }
+  if (!summary) return { ok: false, error: "Нейросеть не смогла составить итоги" };
+  return await sendMessage(chatId, `🌙 **ИТОГИ ДНЯ (${cfg.city})**\n\n${summary}`, env);
 }
 
 async function runScheduledPolls(env) {
@@ -375,7 +367,6 @@ async function runScheduledDigests(env) {
   }
 }
 
-// ================= БАЗОВЫЕ УТИЛИТЫ =================
 async function getChatsMap(env) {
   const raw = await env.BOT_KV.get("chats_map");
   return raw ? JSON.parse(raw) : {};
@@ -390,6 +381,7 @@ async function ensureChatRegistered(chatId, title, env) {
 }
 
 async function askGroq(sys, user, env) {
+  if (!env.GROQ_API_KEY) return null;
   const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -413,7 +405,7 @@ async function askGroq(sys, user, env) {
 
 async function sendMessage(chatId, text, env, replyToId = null) {
   if (chatId.startsWith("tg_")) {
-    await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendMessage`, {
+    const res = await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -423,8 +415,11 @@ async function sendMessage(chatId, text, env, replyToId = null) {
         parse_mode: "Markdown"
       })
     });
+    const data = await res.json();
+    if (!data.ok) return { ok: false, error: "Telegram: " + data.description };
+    return { ok: true };
   } else if (chatId.startsWith("max_")) {
-    await fetch(`https://platform-api2.max.ru/messages?chat_id=${chatId.replace("max_", "")}`, {
+    const res = await fetch(`https://platform-api2.max.ru/messages?chat_id=${chatId.replace("max_", "")}`, {
       method: "POST",
       headers: {
         "Authorization": env.MAX_TOKEN,
@@ -432,5 +427,8 @@ async function sendMessage(chatId, text, env, replyToId = null) {
       },
       body: JSON.stringify({ text })
     });
+    if (!res.ok) return { ok: false, error: "MAX HTTP " + res.status };
+    return { ok: true };
   }
+  return { ok: false, error: "Неизвестный формат ID чата: " + chatId };
 }
